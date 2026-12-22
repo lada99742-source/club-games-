@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Club Games</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button id="back" class="sq" data-act="back" aria-label="Назад" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div id="title" class="title">Club Games</div>
+    <div class="acct" id="acct">
+      <button data-act="acct" data-arg="demo" id="acct-demo">Демо</button>
+      <button data-act="acct" data-arg="main" id="acct-main">Основной</button>
+    </div>
+  </header>
+  <div class="balbar"><span id="balname">Демо-счёт</span><b id="bal">0</b></div>
+  <main id="view"></main>
+  <nav id="tabs">
+    <button data-act="tab" data-arg="home" id="t-home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.9 3.1l-1.2 5.5A3 3 0 0 0 4.5 17c.9 0 1.7-.5 2.1-1.2L7.5 14h9l.9 1.8c.4.7 1.2 1.2 2.1 1.2a3 3 0 0 0 2.9-3.4l-1.2-5.5A4 4 0 0 0 17.3 5z"/></svg>Игры</button>
+    <button data-act="tab" data-arg="top" id="t-top"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>Рейтинг</button>
+    <button data-act="tab" data-arg="tours" id="t-tours"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Турниры</button>
+    <button data-act="tab" data-arg="shop" id="t-shop"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 13h6"/></svg>Магазин</button>
+    <button data-act="tab" data-arg="more" id="t-more"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>Ещё</button>
+  </nav>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/games1.js"></script>
+<script src="js/games2.js"></script>
+<script src="js/social.js"></script>
+<script src="js/admin.js"></script>
+<script>boot();</script>
+</body>
+</html>
