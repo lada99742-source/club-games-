@@ -183,7 +183,7 @@ SCREENS.home = {
 };
 ACTS.demoRefill = function () {
   once(async function () {
-    var j = await api('demo_refill');
+    var j = await api('demoRefill');
     toast('Демо-счёт пополнен на ' + fmt(j.added));
     SCREENS.home.refresh();
   });
