@@ -1,0 +1,124 @@
+// Точка входа Cloudflare Worker.
+//  POST /     — запросы Mini App (замена адреса /exec из Apps Script)
+//  POST /tg   — webhook Telegram
+//  GET  /     — проверка «OK»
+//  GET  /setup /webhook /import /check /refresh ?key=СЕКРЕТ — служебные адреса
+import { BUILD, isAdmin } from './util.js';
+import { verifyInitData } from './auth.js';
+import { Tx, ensurePlayer } from './db.js';
+import { getConfig, refreshConfig, ensureSheets, sheetTitles } from './sheets.js';
+import { syncAll, importFromSheets } from './sync.js';
+import { tg } from './tg.js';
+import { handleUpdate } from './bot.js';
+import { runPromos, cleanSessions } from './promo.js';
+import * as G from './games.js';
+import * as S from './social.js';
+import * as A from './admin.js';
+import { kvGet } from './db.js';
+
+const ROUTES = {
+  init: S.api_init, demoRefill: S.api_demoRefill, history: S.api_history, top: S.api_top, tours: S.api_tours,
+  shopList: S.api_shopList, shopBuy: S.api_shopBuy, achList: S.api_achList, topupRequest: S.api_topupRequest,
+  slots_spin: G.Slots_spin, wheel_spin: G.Wheel_spin, scratch_buy: G.Scratch_buy,
+  plinko_table: G.Plinko_table, plinko_drop: G.Plinko_drop,
+  rocket_start: G.Rocket_start, rocket_poll: G.Rocket_poll, rocket_cashout: G.Rocket_cashout,
+  bj_start: G.Bj_start, bj_hit: G.Bj_hit, bj_stand: G.Bj_stand, bj_double: G.Bj_double, bj_state: G.Bj_state,
+  mines_start: G.Mines_start, mines_open: G.Mines_open, mines_cash: G.Mines_cash, mines_state: G.Mines_state,
+  admin_find: A.Admin_find, admin_give: A.Admin_give, admin_take: A.Admin_take,
+  admin_orders: A.Admin_orders, admin_orderDone: A.Admin_orderDone, admin_stats: A.Admin_stats
+};
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+const json = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } });
+const text = (t, status) => new Response(t, { status: status || 200, headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
+
+async function handleApi(env, ctx, b) {
+  const user = await verifyInitData(env, b.initData);
+  const C = await getConfig(env), act = String(b.a || '');
+  if (act === 'rocket_poll') return G.Rocket_pollFast(env, C, String(user.id)); // быстрый путь без записи
+  const fn = ROUTES[act];
+  if (!fn) throw new Error('Неизвестное действие');
+  const R = { env, C, tx: new Tx(env), after: [] };
+  const p = await ensurePlayer(R, user);
+  if (act.startsWith('admin_') && !isAdmin(env, p.v.uid)) throw new Error('Нет доступа');
+  const res = (await fn(R, p, b)) || {};
+  await R.tx.commit();
+  res.ok = true;
+  res.bal = { main: p.v.main, demo: p.v.demo };
+  if (p.newAch.length) res.ach_new = p.newAch;
+  if (R.after.length) ctx.waitUntil(Promise.allSettled(R.after.map((f) => f())));
+  return res;
+}
+
+async function admin(env, url) {
+  const key = url.searchParams.get('key') || '';
+  if (!env.WEBHOOK_SECRET || key !== env.WEBHOOK_SECRET) return text('Нет доступа. Добавьте в адрес ?key=ВАШ_СЕКРЕТ', 403);
+  const path = url.pathname;
+  try {
+    if (path === '/setup') {
+      const created = await ensureSheets(env);
+      await refreshConfig(env);
+      return text('Готово. Созданы листы: ' + (created.join(', ') || 'нет (все уже были)') + '\nНастройки из таблицы прочитаны.\nДальше: /check, затем /import (перенос данных) и /webhook.');
+    }
+    if (path === '/webhook') {
+      const hook = url.origin + '/tg';
+      const r = await tg(env, 'setWebhook', { url: hook, secret_token: env.WEBHOOK_SECRET, allowed_updates: ['message', 'my_chat_member'], drop_pending_updates: false });
+      await tg(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Открыть игру' }, { command: 'balance', description: 'Мой баланс' }, { command: 'stop', description: 'Отписаться от акций' }] });
+      return text('Webhook: ' + JSON.stringify(r));
+    }
+    if (path === '/import') {
+      const out = await importFromSheets(env, url.searchParams.get('force') === '1');
+      return text('Перенос выполнен: ' + JSON.stringify(out));
+    }
+    if (path === '/refresh') {
+      await refreshConfig(env);
+      const e = await syncAll(env);
+      return text('Настройки обновлены. Копирование в таблицу: ' + (e.length ? e.join(' | ') : 'без ошибок'));
+    }
+    if (path === '/check') {
+      const o = { build: BUILD };
+      o.secrets = { BOT_TOKEN: !!env.BOT_TOKEN, WEBHOOK_SECRET: !!env.WEBHOOK_SECRET, GOOGLE_SA: !!env.GOOGLE_SA, SHEET_ID: !!env.SHEET_ID && !/ВСТАВЬТЕ/.test(env.SHEET_ID) };
+      try { o.players = (await env.DB.prepare('SELECT COUNT(*) c FROM players').first()).c; } catch (e) { o.players = 'ОШИБКА БАЗЫ: ' + e.message; }
+      try { o.sheets = (await sheetTitles(env)).length + ' листов доступно'; } catch (e) { o.sheets = 'ОШИБКА ТАБЛИЦЫ: ' + e.message; }
+      try { const me = await tg(env, 'getMe', {}); o.bot = me.ok ? '@' + me.result.username : me; const wh = await tg(env, 'getWebhookInfo', {}); o.webhook = wh.result && { url: wh.result.url, pending: wh.result.pending_update_count, last_error: wh.result.last_error_message || '' }; } catch (e) { o.bot = e.message; }
+      o.last_sync = await kvGet(env, 'sync_last'); o.sync_error = await kvGet(env, 'sync_error'); o.import_done = await kvGet(env, 'import_done');
+      return text(JSON.stringify(o, null, 2));
+    }
+  } catch (e) { return text('Ошибка: ' + (e.message || e), 500); }
+  return text('Неизвестный адрес', 404);
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (req.method === 'GET') return url.pathname === '/' ? text('OK ' + BUILD) : admin(env, url);
+    if (req.method !== 'POST') return text('Method not allowed', 405);
+
+    if (url.pathname === '/tg') { // webhook Telegram
+      if (!env.WEBHOOK_SECRET || req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return text('forbidden', 403);
+      try {
+        const u = await req.json();
+        if (u.update_id !== undefined) {
+          const ins = await env.DB.prepare('INSERT OR IGNORE INTO seen_updates(id,ts) VALUES(?,?)').bind(u.update_id, Date.now()).run();
+          if (ins.meta.changes === 1) await handleUpdate(env, await getConfig(env), u);
+        }
+      } catch (e) { console.log('tg error', e && e.message); }
+      return text('ok');
+    }
+    try {
+      let b; try { b = JSON.parse(await req.text()); } catch (e) { throw new Error('Неверный запрос'); }
+      return json(await handleApi(env, ctx, b));
+    } catch (e) {
+      return json({ ok: false, err: String(e && e.message ? e.message : e) });
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    const work = async () => {
+      if (event.cron === '* * * * *') { await refreshConfig(env); await syncAll(env); }
+      else if (event.cron === '0 * * * *') { await runPromos(env, await getConfig(env), false); }
+      else if (event.cron === '0 2 * * *') { await cleanSessions(env); }
+    };
+    ctx.waitUntil(work().catch((e) => console.log('cron error', event.cron, e && e.message)));
+  }
+};

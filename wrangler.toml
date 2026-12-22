@@ -1,0 +1,21 @@
+# Настройки Cloudflare Worker. Секретные значения (токен бота и т.п.) здесь НЕ пишем,
+# они вносятся в панели Cloudflare: Settings -> Variables and Secrets.
+name = "club-games"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "club-games"
+database_id = "ВСТАВЬТЕ-СЮДА-ID-БАЗЫ-D1"
+
+[triggers]
+# каждую минуту: обновить настройки из таблицы и скопировать данные в таблицу
+# каждый час: рассылки акций
+# раз в сутки (04:00 по Киеву зимой): чистка брошенных раундов
+crons = ["* * * * *", "0 * * * *", "0 2 * * *"]
+
+[vars]
+ADMIN_IDS = "9286083838"
+WEBAPP_URL = "https://lada99742-source.github.io/club-games/"
+SHEET_ID = "ВСТАВЬТЕ-СЮДА-ID-ТАБЛИЦЫ"

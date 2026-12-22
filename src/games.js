@@ -1,0 +1,300 @@
+// Игры: Слоты, Ракета, Блэкджек, Мины, Plinko, Колесо, Скретч.
+// Результат выбирается на сервере; шансы и множители редактируются в листах таблицы.
+import { num, rnd, randInt } from './util.js';
+import { sessGet } from './db.js';
+import { checkAcct, checkBet, debit, credit, bal, finishRound, sessSet, sessDel, abandon } from './wallet.js';
+
+// ---------- математика ----------
+export function crashPoint(rtp, u, max) {
+  const x = rtp / Math.max(1 - u, 1e-12);
+  let c = Math.floor(x * 100) / 100;
+  if (c < 1) c = 1;
+  if (c > max) c = max;
+  return c;
+}
+export const rocketMult = (speed, sec) => Math.exp(speed * Math.max(0, sec));
+export function minesMult(k, m, rtp) {
+  let mult = rtp;
+  for (let i = 0; i < k; i++) mult *= (25 - i) / (25 - m - i);
+  return Math.floor(mult * 100) / 100;
+}
+function binom(n, k) { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; }
+export function plinkoTable(rows, risk, rtp) {
+  const p = { low: 1.6, mid: 2.8, high: 4.5 }[risk] || 2.8;
+  let floor = { low: 0.45, mid: 0.15, high: 0.0 }[risk];
+  if (floor === undefined) floor = 0.15;
+  const probs = [], base = []; let sum = 0;
+  for (let i = 0; i <= rows; i++) {
+    probs.push(binom(rows, i) / Math.pow(2, rows));
+    const d = Math.abs(2 * i - rows) / rows;
+    base.push(floor + Math.pow(d, p));
+    sum += probs[i] * base[i];
+  }
+  const k = (rtp / 100) / sum;
+  return { mults: base.map((b) => Math.round(b * k * 100) / 100), probs };
+}
+const bjCard = () => 1 + Math.floor(rnd() * 13);
+const bjVal = (r) => (r > 10 ? 10 : r);
+export function bjTotal(hand) {
+  let t = 0, a = 0;
+  hand.forEach((r) => { t += bjVal(r); if (r === 1) a++; });
+  let soft = false;
+  if (a > 0 && t + 10 <= 21) { t += 10; soft = true; }
+  return { total: t, soft };
+}
+const bjIsBJ = (h) => h.length === 2 && bjTotal(h).total === 21;
+function pickWeighted(w) {
+  let sum = 0, i;
+  for (i = 0; i < w.length; i++) sum += w[i];
+  const r = rnd() * sum; let acc = 0;
+  for (i = 0; i < w.length; i++) { acc += w[i]; if (r < acc) return i; }
+  return w.length - 1;
+}
+
+// ---------- Слоты ----------
+export function Slots_spin(R, p, b) {
+  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), rows = R.C.slots;
+  if (rows.length < 3) throw new Error('В листе «Слоты» должно быть минимум 3 символа');
+  debit(R, p, acct, bet, 'slots');
+  const r = rnd() * 100; let acc = 0, hit = -1, reels, win = 0, mult = 0;
+  for (let i = 0; i < rows.length; i++) { acc += rows[i].chance; if (r < acc) { hit = i; break; } }
+  if (hit >= 0) { reels = [hit, hit, hit]; mult = rows[hit].mult; win = Math.floor(bet * mult); }
+  else do { reels = [randInt(rows.length), randInt(rows.length), randInt(rows.length)]; } while (reels[0] === reels[1] && reels[1] === reels[2]);
+  credit(R, p, acct, win, 'slots');
+  finishRound(R, p, acct, 'slots', bet, win);
+  return { reels, win, mult };
+}
+// ---------- Колесо ----------
+export function Wheel_spin(R, p, b) {
+  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), rows = R.C.wheel;
+  if (rows.length < 2) throw new Error('В листе «Колесо» должно быть минимум 2 сектора');
+  debit(R, p, acct, bet, 'wheel');
+  const idx = pickWeighted(rows.map((r) => r.weight));
+  const win = Math.floor(bet * rows[idx].mult);
+  credit(R, p, acct, win, 'wheel');
+  finishRound(R, p, acct, 'wheel', bet, win);
+  return { idx, mult: rows[idx].mult, win };
+}
+// ---------- Скретч ----------
+export function Scratch_buy(R, p, b) {
+  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), rows = R.C.scratch;
+  if (rows.length < 5) throw new Error('В листе «Скретч» должно быть минимум 5 призов');
+  debit(R, p, acct, bet, 'scratch');
+  const r = rnd() * 100; let acc = 0, hit = -1;
+  for (let i = 0; i < rows.length; i++) { acc += rows[i].chance; if (r < acc) { hit = i; break; } }
+  const pool = rows.map((x) => x.mult), uniq = pool.filter((v, k) => pool.indexOf(v) === k);
+  const winMult = hit >= 0 ? rows[hit].mult : 0, counts = {}, cells = [];
+  uniq.forEach((v) => { counts[v] = 0; });
+  if (winMult) { for (let k = 0; k < 3; k++) cells.push(winMult); counts[winMult] = 3; }
+  while (cells.length < 9) {
+    const opts = uniq.filter((v) => v !== winMult && counts[v] < 2);
+    const v = opts.length ? opts[randInt(opts.length)] : uniq[randInt(uniq.length)];
+    counts[v]++; cells.push(v);
+  }
+  for (let k = cells.length - 1; k > 0; k--) { const j = randInt(k + 1), t = cells[k]; cells[k] = cells[j]; cells[j] = t; }
+  const win = Math.floor(bet * winMult);
+  credit(R, p, acct, win, 'scratch');
+  finishRound(R, p, acct, 'scratch', bet, win);
+  return { cells, mult: winMult, win };
+}
+// ---------- Plinko ----------
+function plinkoParams(R, b) {
+  let rows = Math.floor(Number(b.rows));
+  if (![8, 12, 16].includes(rows)) rows = 12;
+  const risk = ['low', 'mid', 'high'].includes(b.risk) ? b.risk : 'mid';
+  return { rows, risk, rtp: num(R.C.settings.plinko_rtp, 96) };
+}
+export function Plinko_table(R, p, b) {
+  const q = plinkoParams(R, b);
+  return { rows: q.rows, risk: q.risk, mults: plinkoTable(q.rows, q.risk, q.rtp).mults };
+}
+export function Plinko_drop(R, p, b) {
+  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), q = plinkoParams(R, b);
+  const t = plinkoTable(q.rows, q.risk, q.rtp);
+  debit(R, p, acct, bet, 'plinko');
+  const path = []; let bucket = 0;
+  for (let i = 0; i < q.rows; i++) { const d = rnd() < 0.5 ? 0 : 1; path.push(d); bucket += d; }
+  const mult = t.mults[bucket], win = Math.floor(bet * mult);
+  credit(R, p, acct, win, 'plinko');
+  finishRound(R, p, acct, 'plinko', bet, win);
+  return { path, bucket, mult, win, mults: t.mults };
+}
+
+// ---------- Ракета ----------
+export function rocketCfg(C) {
+  const s = C.settings;
+  return { rtp: num(s.rocket_rtp, 96) / 100, speed: num(s.rocket_speed, 0.15), grace: num(s.rocket_grace, 1.2), max: num(s.rocket_max, 1000) };
+}
+const rocketPos = (d, c) => { const el = (Date.now() - d.t0) / 1000 - c.grace; return { el: Math.max(0, el), m: rocketMult(c.speed, el) }; };
+export async function Rocket_start(R, p, b) {
+  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), c = rocketCfg(R.C), uid = String(p.v.uid);
+  await abandon(R, p, acct, 'rocket');
+  if (bal(p, acct) < bet) throw new Error('Недостаточно фишек');
+  const crash = crashPoint(c.rtp, rnd(), c.max);
+  debit(R, p, acct, bet, 'rocket');
+  const auto = Math.floor(Number(b.auto) * 100) / 100;
+  if (auto >= 1.01) {
+    const win = crash >= auto ? Math.floor(bet * auto) : 0;
+    credit(R, p, acct, win, 'rocket');
+    finishRound(R, p, acct, 'rocket', bet, win);
+    return { mode: 'auto', auto, crash, win, speed: c.speed };
+  }
+  const t0 = Date.now();
+  sessSet(R, p, 'rocket', { acct, bet, crash, t0 });
+  return { mode: 'manual', speed: c.speed, bet, t0, grace: c.grace, now: t0 };
+}
+export async function Rocket_poll(R, p) {
+  const uid = String(p.v.uid), c = rocketCfg(R.C), d = await sessGet(R.env, uid, 'rocket');
+  if (!d) return { state: 'none' };
+  const pos = rocketPos(d, c);
+  if (pos.m >= d.crash) {
+    finishRound(R, p, d.acct, 'rocket', d.bet, 0);
+    sessDel(R, p, 'rocket');
+    return { state: 'crashed', crash: d.crash };
+  }
+  return { state: 'flying', el: pos.el, m: Math.floor(pos.m * 100) / 100, bet: d.bet, acct: d.acct, speed: c.speed };
+}
+// Быстрый опрос: только читает раунд, ничего не пишет. Взорвавшийся раунд закроется при следующем действии игрока.
+export async function Rocket_pollFast(env, C, uid) {
+  const c = rocketCfg(C), d = await sessGet(env, uid, 'rocket');
+  if (!d) return { ok: true, state: 'none' };
+  const pos = rocketPos(d, c);
+  if (pos.m >= d.crash) return { ok: true, state: 'crashed', crash: d.crash };
+  return { ok: true, state: 'flying', el: pos.el, m: Math.floor(pos.m * 100) / 100, bet: d.bet, speed: c.speed };
+}
+export async function Rocket_cashout(R, p) {
+  const uid = String(p.v.uid), c = rocketCfg(R.C), d = await sessGet(R.env, uid, 'rocket');
+  if (!d) return { state: 'none' };
+  const pos = rocketPos(d, c);
+  sessDel(R, p, 'rocket'); p.dirty = true;
+  if (pos.m >= d.crash) {
+    finishRound(R, p, d.acct, 'rocket', d.bet, 0);
+    return { state: 'crashed', crash: d.crash, win: 0 };
+  }
+  const m = Math.max(1, Math.floor(pos.m * 100) / 100), win = Math.floor(d.bet * m);
+  credit(R, p, d.acct, win, 'rocket');
+  finishRound(R, p, d.acct, 'rocket', d.bet, win);
+  return { state: 'cashed', m, win, crash: d.crash };
+}
+
+// ---------- Блэкджек ----------
+function bjView(d, done) {
+  const pt = bjTotal(d.player);
+  const v = { player: d.player, pv: pt.total, psoft: pt.soft, bet: d.bet, acct: d.acct, state: d.state };
+  if (done) { v.dealer = d.dealer; v.dv = bjTotal(d.dealer).total; }
+  else { v.dealer = [d.dealer[0]]; v.hidden = true; v.dv = bjVal(d.dealer[0]) === 1 ? 11 : bjVal(d.dealer[0]); }
+  v.canDouble = !done && d.player.length === 2;
+  return v;
+}
+function bjFinish(R, p, d, result) {
+  let win = 0;
+  if (result === 'win') win = d.bet * 2;
+  else if (result === 'push') win = d.bet;
+  else if (result === 'bj') win = d.bet + Math.floor(d.bet * num(R.C.settings.bj_pay, 1.3));
+  credit(R, p, d.acct, win, 'blackjack');
+  finishRound(R, p, d.acct, 'blackjack', d.bet, win);
+  sessDel(R, p, 'blackjack');
+  d.state = result;
+  const v = bjView(d, true);
+  v.win = win; v.result = result;
+  return v;
+}
+const bjDealerPlay = (d) => { while (bjTotal(d.dealer).total < 17) d.dealer.push(bjCard()); };
+function bjCompare(d) {
+  const pt = bjTotal(d.player).total, dt = bjTotal(d.dealer).total;
+  if (dt > 21 || pt > dt) return 'win';
+  return pt === dt ? 'push' : 'lose';
+}
+async function bjLoad(R, p) {
+  const d = await sessGet(R.env, String(p.v.uid), 'blackjack');
+  if (!d || d.state !== 'play') throw new Error('Раунд не найден');
+  return d;
+}
+export async function Bj_start(R, p, b) {
+  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct);
+  await abandon(R, p, acct, 'blackjack');
+  debit(R, p, acct, bet, 'blackjack');
+  const d = { acct, bet, player: [bjCard(), bjCard()], dealer: [bjCard(), bjCard()], state: 'play' };
+  const pbj = bjIsBJ(d.player), dbj = bjIsBJ(d.dealer), up = bjVal(d.dealer[0]);
+  if ((up === 10 || d.dealer[0] === 1) && dbj) return bjFinish(R, p, d, pbj ? 'push' : 'lose');
+  if (pbj) return bjFinish(R, p, d, 'bj');
+  sessSet(R, p, 'blackjack', d);
+  return bjView(d, false);
+}
+export async function Bj_hit(R, p) {
+  const d = await bjLoad(R, p);
+  d.player.push(bjCard());
+  const t = bjTotal(d.player).total;
+  if (t > 21) return bjFinish(R, p, d, 'lose');
+  if (t === 21) { bjDealerPlay(d); return bjFinish(R, p, d, bjCompare(d)); }
+  sessSet(R, p, 'blackjack', d);
+  return bjView(d, false);
+}
+export async function Bj_stand(R, p) { const d = await bjLoad(R, p); bjDealerPlay(d); return bjFinish(R, p, d, bjCompare(d)); }
+export async function Bj_double(R, p) {
+  const d = await bjLoad(R, p);
+  if (d.player.length !== 2) throw new Error('Удвоить можно только на первых двух картах');
+  debit(R, p, d.acct, d.bet, 'blackjack');
+  d.bet *= 2;
+  d.player.push(bjCard());
+  if (bjTotal(d.player).total > 21) return bjFinish(R, p, d, 'lose');
+  bjDealerPlay(d);
+  return bjFinish(R, p, d, bjCompare(d));
+}
+export async function Bj_state(R, p) {
+  const d = await sessGet(R.env, String(p.v.uid), 'blackjack');
+  return d ? bjView(d, false) : { none: true };
+}
+
+// ---------- Мины ----------
+const minesRtp = (R) => num(R.C.settings.mines_rtp, 96) / 100;
+function minesView(R, d, done) {
+  const k = d.opened.length, rtp = minesRtp(R);
+  const v = { acct: d.acct, bet: d.bet, m: d.m, opened: d.opened, state: d.state,
+    mult: k ? minesMult(k, d.m, rtp) : 1, next: k < 25 - d.m ? minesMult(k + 1, d.m, rtp) : null };
+  if (done) v.mines = d.mines;
+  return v;
+}
+async function minesLoad(R, p) {
+  const d = await sessGet(R.env, String(p.v.uid), 'mines');
+  if (!d || d.state !== 'play') throw new Error('Раунд не найден');
+  return d;
+}
+function minesFinish(R, p, d, state, win) {
+  credit(R, p, d.acct, win, 'mines');
+  finishRound(R, p, d.acct, 'mines', d.bet, win);
+  sessDel(R, p, 'mines');
+  d.state = state;
+  const v = minesView(R, d, true);
+  v.win = win;
+  return v;
+}
+export async function Mines_start(R, p, b) {
+  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), m = Math.floor(Number(b.mines));
+  if (!(m >= 1 && m <= 24)) throw new Error('Число мин: от 1 до 24');
+  await abandon(R, p, acct, 'mines');
+  debit(R, p, acct, bet, 'mines');
+  const cells = []; for (let i = 0; i < 25; i++) cells.push(i);
+  for (let i = 24; i > 0; i--) { const j = randInt(i + 1), t = cells[i]; cells[i] = cells[j]; cells[j] = t; }
+  const d = { acct, bet, m, mines: cells.slice(0, m), opened: [], state: 'play' };
+  sessSet(R, p, 'mines', d);
+  return minesView(R, d, false);
+}
+export async function Mines_open(R, p, b) {
+  const d = await minesLoad(R, p), i = Math.floor(Number(b.i));
+  if (!(i >= 0 && i < 25) || d.opened.includes(i)) throw new Error('Клетка уже открыта');
+  if (d.mines.includes(i)) { const v = minesFinish(R, p, d, 'boom', 0); v.hit = i; return v; }
+  d.opened.push(i);
+  if (d.opened.length === 25 - d.m) return minesFinish(R, p, d, 'cashed', Math.floor(d.bet * minesMult(d.opened.length, d.m, minesRtp(R))));
+  sessSet(R, p, 'mines', d);
+  return minesView(R, d, false);
+}
+export async function Mines_cash(R, p) {
+  const d = await minesLoad(R, p);
+  if (!d.opened.length) throw new Error('Откройте хотя бы одну клетку');
+  return minesFinish(R, p, d, 'cashed', Math.floor(d.bet * minesMult(d.opened.length, d.m, minesRtp(R))));
+}
+export async function Mines_state(R, p) {
+  const d = await sessGet(R.env, String(p.v.uid), 'mines');
+  return d ? minesView(R, d, false) : { none: true };
+}
