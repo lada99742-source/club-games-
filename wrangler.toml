@@ -17,5 +17,5 @@ crons = ["* * * * *", "0 * * * *", "0 2 * * *"]
 
 [vars]
 ADMIN_IDS = "9286083838"
-WEBAPP_URL = "https://lada99742-source.github.io/club-games/"
+WEBAPP_URL = "https://lada99742-source.github.io/club-games-/"
 SHEET_ID = "1ED89UwE3Qymm5R9boHfipESHZIvd21dR2HgwoOWS470"
