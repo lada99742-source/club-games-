@@ -8,7 +8,7 @@ const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('')
 
 // secret = HMAC(ключ 'WebAppData', сообщение BOT_TOKEN); подпись = HMAC(ключ secret, строка dcs)
 export async function signDcs(dcs, botToken) {
-  const secret = await hmac(enc.encode('WebAppData'), botToken);
+  const secret = await hmac(enc.encode(botToken), 'WebAppData');
   return hex(await hmac(secret, dcs));
 }
 
