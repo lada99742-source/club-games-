@@ -7,7 +7,7 @@ compatibility_date = "2025-09-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "club-games"
-database_id = "ВСТАВЬТЕ-СЮДА-ID-БАЗЫ-D1"
+database_id = "f87cdc81-6246-44f3-9ccd-b9dc93e003c9"
 
 [triggers]
 # каждую минуту: обновить настройки из таблицы и скопировать данные в таблицу
