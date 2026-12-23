@@ -133,13 +133,13 @@ function setBanner(id, kind, text, amount) {
 }
 
 var ICON = {
-  slots: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F6BE42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="6" height="14" rx="1.5"/><rect x="9" y="5" width="6" height="14" rx="1.5"/><rect x="16" y="5" width="6" height="14" rx="1.5"/><path d="M4 12h2M11 12h2M18 12h2"/></svg>',
-  rocket: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>',
-  blackjack: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#EEF0FB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="10" height="14" rx="2" transform="rotate(-10 8 13)"/><rect x="10" y="4" width="10" height="14" rx="2" transform="rotate(8 15 11)"/></svg>',
-  mines: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF6B7A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="6"/><path d="M12 7V4M12 4h2M5 6l2 2M19 6l-2 2M3 13h2M19 13h2"/></svg>',
-  plinko: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A98BFF" stroke-width="2.4" stroke-linecap="round"><path d="M12 4h.01M9 9h.01M15 9h.01M6 14h.01M12 14h.01M18 14h.01M3 19h.01M9 19h.01M15 19h.01M21 19h.01"/></svg>',
-  wheel: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F6BE42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21"/></svg>',
-  scratch: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4FD1F5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'
+  slots: '',
+  rocket: '',
+  blackjack: '',
+  mines: '',
+  plinko: '',
+  wheel: '',
+  scratch: ''
 };
 var GAME_LIST = [
   ['slots', 'Слоты'], ['rocket', 'Ракета'], ['blackjack', 'Блэкджек'], ['mines', 'Мины'],
@@ -165,8 +165,10 @@ SCREENS.home = {
     }
     h += '<h2>Игры</h2><div class="grid2">';
     GAME_LIST.forEach(function (g) {
-      h += '<button class="game" data-act="go" data-arg="' + g[0] + '"><div class="ic">' + ICON[g[0]] + '</div><div><b>' + g[1] + '</b><div class="muted">' + GAME_SUB[g[0]] + '</div></div></button>';
-    });
+      h += '<button class="game" data-act="go" data-arg="' + g[0] + '">' +
+  '<div class="ic game-icon game-icon-' + g[0] + '"></div>' +
+  '<div><b>' + g[1] + '</b><div class="muted">' + GAME_SUB[g[0]] + '</div></div>' +
+  '</button>';
     h += '</div><div class="foot">' + esc(cfg.disclaimer || '') + '</div>';
     el.innerHTML = h;
     this.onAcct();
