@@ -208,56 +208,209 @@ ACTS.rktCash = function () {
 };
 
 /* ================= БЛЭКДЖЕК ================= */
+
+/* ================= БЛЭКДЖЕК ================= */
+
 var SUITS = ['♠', '♥', '♦', '♣'];
-function rankLabel(r) { return r === 1 ? 'A' : r === 11 ? 'J' : r === 12 ? 'Q' : r === 13 ? 'K' : String(r); }
-function cardHTML(r, i) {
-  var s = SUITS[(r * 5 + i * 3) % 4], red = s === '♥' || s === '♦';
-  return '<div class="pc' + (red ? ' red' : '') + '">' + rankLabel(r) + '<i>' + s + '</i></div>';
+
+function rankLabel(r) {
+  return r === 1 ? 'A' : r === 11 ? 'J' : r === 12 ? 'Q' : r === 13 ? 'K' : String(r);
 }
+
+function cardHTML(r, i) {
+  var s = SUITS[(r * 5 + i * 3) % 4];
+  var red = s === '♥' || s === '♦';
+
+  return '<div class="pc' + (red ? ' red' : '') + '">' +
+    rankLabel(r) + '<i>' + s + '</i></div>';
+}
+
 var BJ = { v: null };
+
 function bjRender(v) {
   BJ.v = v;
+
   var done = v.state !== 'play';
-  $('#bjd').innerHTML = v.dealer.map(cardHTML).join('') + (v.hidden ? '<div class="pc back">?</div>' : '');
-  $('#bjp').innerHTML = v.player.map(cardHTML).join('');
-  $('#bjds').textContent = 'Дилер: ' + (v.hidden ? v.dv + ' + ?' : v.dv);
-  $('#bjps').textContent = 'Вы: ' + v.pv + (v.psoft && !done ? ' (мягкая)' : '');
+  var hands = v.hands || [{
+    cards: v.player,
+    total: v.pv,
+    soft: v.psoft,
+    bet: v.bet,
+    result: v.result
+  }];
+
+  // Карты дилера
+  $('#bjd').innerHTML = (v.dealer || []).map(function (r, i) {
+    return cardHTML(r, i);
+  }).join('') + (v.hidden ? '<div class="pc back">?</div>' : '');
+
+  $('#bjds').textContent = 'Дилер: ' +
+    (v.hidden ? v.dv + ' + ?' : v.dv);
+
+  // Отображение одной или двух рук
+  $('#bjhands').innerHTML = hands.map(function (h, i) {
+    var active = !done && i === v.activeHand;
+    var title = 'Рука ' + (i + 1);
+
+    if (active) title += ' — ваш ход';
+    else if (h.done && !done) title += ' — завершена';
+
+    var resultText = '';
+
+    if (done) {
+      var labels = {
+        win: 'Победа',
+        push: 'Ничья',
+        lose: 'Проигрыш',
+        bj: 'Блэкджек'
+      };
+      resultText = labels[h.result] || '';
+    }
+
+    return '<div style="margin-bottom:14px;' +
+      (active ? 'border:1px solid #d6b45c;border-radius:10px;padding:8px;' : '') +
+      '">' +
+      '<div class="score">' + title + ' · ' + h.total +
+      (h.soft ? ' (мягкая)' : '') +
+      ' · ставка ' + fmt(h.bet) + '</div>' +
+      '<div class="hand">' +
+      h.cards.map(function (r, k) {
+        return cardHTML(r, k);
+      }).join('') +
+      '</div>' +
+      (resultText ? '<div class="score">' + resultText + '</div>' : '') +
+      '</div>';
+  }).join('');
+
   $('#bjbet').style.display = done ? '' : 'none';
   $('#bjact').style.display = done ? 'none' : '';
   $('#bjgo').style.display = done ? '' : 'none';
+
+  $('#bjsplit').style.display = (!done && v.canSplit) ? '' : 'none';
+
   lockBet(!done);
+
   if (done) {
     S.active.blackjack = false;
-    var map = { win: ['win', 'Победа', '+' + fmt(v.win)], bj: ['win', 'Блэкджек!', '+' + fmt(v.win)], push: ['push', 'Ничья, ставка возвращена', fmt(v.win)], lose: ['lose', 'Проигрыш', '−' + fmt(v.bet)] };
+
+    var map = {
+      win: ['win', 'Победа', '+' + fmt(v.win)],
+      bj: ['win', 'Блэкджек!', '+' + fmt(v.win)],
+      push: ['push', 'Ничья, ставка возвращена', fmt(v.win)],
+      lose: ['lose', 'Проигрыш', '−' + fmt(v.bet)]
+    };
+
     var m = map[v.result] || map.lose;
+
+    if (hands.length > 1) {
+      var details = hands.map(function (h, i) {
+        var labels = {
+          win: 'победа',
+          push: 'ничья',
+          lose: 'проигрыш'
+        };
+        return 'Рука ' + (i + 1) + ': ' + (labels[h.result] || h.result);
+      }).join(' · ');
+
+      m[1] = details;
+    }
+
     setBanner('#res', m[0], m[1], m[2]);
   } else {
     S.active.blackjack = true;
     setBanner('#res');
-    $('#bjdbl').disabled = !v.canDouble || S.bal[v.acct] < v.bet;
+
+    $('#bjdbl').disabled =
+      !v.canDouble ||
+      S.bal[v.acct] < (v.currentBet || v.bet);
+
+    $('#bjsplit').disabled =
+      !v.canSplit ||
+      S.bal[v.acct] < v.splitBet;
   }
 }
+
 SCREENS.blackjack = {
   title: 'Блэкджек',
+
   mount: function (el) {
     el.innerHTML =
-      '<div class="table"><div><div class="score" id="bjds">Дилер</div><div class="hand" id="bjd"></div></div>' +
-      '<div><div class="hand" id="bjp"></div><div class="score" id="bjps">Вы</div></div></div>' +
+      '<div class="table">' +
+        '<div>' +
+          '<div class="score" id="bjds">Дилер</div>' +
+          '<div class="hand" id="bjd"></div>' +
+        '</div>' +
+        '<div id="bjhands"></div>' +
+      '</div>' +
+
       '<div id="res"></div>' +
-      '<div class="actions" id="bjact" style="display:none"><button class="btn" data-act="bjHit">Ещё</button><button class="btn ghost" data-act="bjStand">Хватит</button><button class="btn ghost" id="bjdbl" data-act="bjDouble">Удвоить</button></div>' +
-      '<div id="bjbet">' + betBox() + '</div><button class="btn" id="bjgo" data-act="bjStart">Раздать</button>' +
-      '<div class="muted">Дилер берёт карты до 17. Блэкджек платит ' + (S.cfg.bj_pay === 1.5 ? '3 к 2' : S.cfg.bj_pay === 1.2 ? '6 к 5' : S.cfg.bj_pay + ' к 1') + '. Удвоить можно на первых двух картах.</div>';
+
+      '<div class="actions" id="bjact" style="display:none">' +
+        '<button class="btn" data-act="bjHit">Ещё</button>' +
+        '<button class="btn ghost" data-act="bjStand">Хватит</button>' +
+        '<button class="btn ghost" id="bjdbl" data-act="bjDouble">Удвоить</button>' +
+        '<button class="btn ghost" id="bjsplit" data-act="bjSplit" style="display:none">Split</button>' +
+      '</div>' +
+
+      '<div id="bjbet">' + betBox() + '</div>' +
+
+      '<button class="btn" id="bjgo" data-act="bjStart">Раздать</button>' +
+
+      '<div class="muted">' +
+        'Дилер берёт карты до 17. ' +
+        'Блэкджек платит ' +
+        (S.cfg.bj_pay === 1.5 ? '3 к 2' :
+         S.cfg.bj_pay === 1.2 ? '6 к 5' :
+         S.cfg.bj_pay + ' к 1') +
+        '. Удвоить можно на первых двух картах. ' +
+        'Split доступен для карт одинакового номинала.' +
+      '</div>';
+
     if (S.active.blackjack) {
-      api('bj_state').then(function (v) { if (CUR === SCREENS.blackjack && !v.none) bjRender(v); }).catch(function () { /* ignore */ });
+      api('bj_state').then(function (v) {
+        if (CUR === SCREENS.blackjack && !v.none) {
+          bjRender(v);
+        }
+      }).catch(function () {
+        // Игнорируем ошибку восстановления состояния
+      });
     }
   }
 };
+
 ACTS.bjStart = function () {
-  once(async function () { var bet = getBet(); bjRender(await api('bj_start', { acct: S.acct, bet: bet })); });
+  once(async function () {
+    var bet = getBet();
+    bjRender(await api('bj_start', {
+      acct: S.acct,
+      bet: bet
+    }));
+  });
 };
-ACTS.bjHit = function () { once(async function () { bjRender(await api('bj_hit')); }); };
-ACTS.bjStand = function () { once(async function () { bjRender(await api('bj_stand')); }); };
-ACTS.bjDouble = function () { once(async function () { bjRender(await api('bj_double')); }); };
+
+ACTS.bjHit = function () {
+  once(async function () {
+    bjRender(await api('bj_hit'));
+  });
+};
+
+ACTS.bjStand = function () {
+  once(async function () {
+    bjRender(await api('bj_stand'));
+  });
+};
+
+ACTS.bjDouble = function () {
+  once(async function () {
+    bjRender(await api('bj_double'));
+  });
+};
+
+ACTS.bjSplit = function () {
+  once(async function () {
+    bjRender(await api('bj_split'));
+  });
+};
 
 /* ================= МИНЫ ================= */
 var GEM = '<svg viewBox="0 0 24 24" fill="#34D399"><polygon points="12,3 20,10 12,21 4,10"/></svg>';
