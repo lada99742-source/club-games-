@@ -175,3 +175,194 @@ body::before {
   background: none !important;
   background-image: none !important;
 }
+
+/* ===== CHIPALINO GAMES — MAIN SCREEN ===== */
+
+html,
+body {
+  min-height: 100%;
+  background-color: #09090d !important;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(130, 15, 30, .22), transparent 55%),
+    radial-gradient(ellipse at 0% 65%, rgba(75, 10, 20, .15), transparent 45%),
+    linear-gradient(180deg, #09090d, #111014 55%, #09090d) !important;
+  background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+}
+
+#app,
+#view,
+#top {
+  background: transparent !important;
+}
+
+/* БАЛАНС */
+
+.home-wallet {
+  background: linear-gradient(135deg, #211419, #111116 75%);
+  border: 1px solid #55242d;
+  border-radius: 18px;
+  padding: 15px;
+  margin-bottom: 8px;
+}
+
+.home-wallet__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-wallet__item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.home-wallet__item span {
+  color: #aaa0a3;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.home-wallet__item b {
+  color: #fff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 22px;
+}
+
+.home-wallet__item:first-child b {
+  color: #ef5965;
+}
+
+.home-wallet__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.home-wallet__actions button {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-wallet__note {
+  color: #8e8588;
+  font-size: 10px;
+  margin-top: 10px;
+  line-height: 1.4;
+}
+
+/* ЗАГОЛОВОК ИГР */
+
+.games-heading {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  margin: 16px 0 2px;
+  color: #fff;
+}
+
+/* ВЕРТИКАЛЬНЫЙ СПИСОК */
+
+.games-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.game.game-row {
+  width: 100%;
+  min-height: 88px;
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  text-align: left;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #21171b, #15151b);
+  border: 1px solid #48242b;
+  transition: .2s;
+}
+
+.game.game-row:active {
+  transform: scale(.98);
+  background: #30191f;
+  border-color: #c43b49;
+}
+
+/* ИКОНКИ ИГР */
+
+.game.game-row .ic.game-icon {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background-color: #211419 !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+  font-size: 0;
+}
+
+.game-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.game-info b {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.game-info span {
+  color: #a79a9e;
+  font-size: 12px;
+}
+
+.game-arrow {
+  color: #d64b58;
+  font-size: 30px;
+  line-height: 1;
+  padding: 0 5px;
+}
+
+/* ПУТИ К КАРТИНКАМ */
+
+.game-row .game-icon-slots {
+  background-image: url('images/slots.png') !important;
+}
+
+.game-row .game-icon-rocket {
+  background-image: url('images/rocket.png') !important;
+}
+
+.game-row .game-icon-blackjack {
+  background-image: url('images/blackjack.png') !important;
+}
+
+.game-row .game-icon-mines {
+  background-image: url('images/mines.png') !important;
+}
+
+.game-row .game-icon-plinko {
+  background-image: url('images/plinko.png') !important;
+}
+
+.game-row .game-icon-wheel {
+  background-image: url('images/wheel.png') !important;
+}
+
+.game-row .game-icon-scratch {
+  background-image: url('images/scratch.png') !important;
+}
