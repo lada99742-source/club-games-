@@ -151,29 +151,67 @@ var GAME_SUB = { slots: 'Три в ряд', rocket: 'Успей забрать',
 SCREENS.home = {
   tab: 'home', title: '',
   mount: function (el) {
-    var cfg = S.cfg, h = '';
-    var resume = Object.keys(S.active || {}).filter(function (k) { return S.active[k]; });
-    h += '<div class="card"><div class="row between"><div><div class="muted">Основной счёт</div><b style="font-family:\'Space Grotesk\';font-size:22px;color:var(--gold)" id="hm-main">' + fmt(S.bal.main) + '</b></div>' +
-      '<div style="text-align:right"><div class="muted">Демо-счёт</div><b style="font-family:\'Space Grotesk\';font-size:22px" id="hm-demo">' + fmt(S.bal.demo) + '</b></div></div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn" data-act="go" data-arg="topup">Пополнить</button>' +
-      '<button class="btn ghost" data-act="demoRefill" id="demoBtn" hidden>Пополнить демо</button></div>' +
-      '<div class="muted" style="margin-top:10px">Основные фишки начисляет администратор после вашего сообщения. Демо-фишки бесплатные и не участвуют в рейтинге и призах.</div></div>';
-    if (resume.length) {
-      h += '<div class="card"><div class="muted">Есть незавершённый раунд</div><div class="row" style="margin-top:8px">' + resume.map(function (g) {
-        return '<button class="btn sm" data-act="go" data-arg="' + g + '">Продолжить: ' + esc(GAME_LIST.filter(function (x) { return x[0] === g; })[0][1]) + '</button>';
-      }).join('') + '</div></div>';
-    }
-    h += '<h2>Игры</h2><div class="grid2">';
-    GAME_LIST.forEach(function (g) {
-      h += '<button class="game" data-act="go" data-arg="' + g[0] + '">' +
-  '<div class="ic game-icon game-icon-' + g[0] + '"></div>' +
-  '<div><b>' + g[1] + '</b><div class="muted">' + GAME_SUB[g[0]] + '</div></div>' +
-  '</button>';
-    h += '</div><div class="foot">' + esc(cfg.disclaimer || '') + '</div>';
-    el.innerHTML = h;
-    this.onAcct();
-    this.refresh();
-  },
+  var cfg = S.cfg, h = '';
+
+  var resume = Object.keys(S.active || {}).filter(function (k) {
+    return S.active[k];
+  });
+
+  // Компактный блок баланса
+  h += '<div class="home-wallet">' +
+    '<div class="home-wallet__row">' +
+      '<div class="home-wallet__item">' +
+        '<span>ОСНОВНОЙ СЧЁТ</span>' +
+        '<b id="hm-main">' + fmt(S.bal.main) + '</b>' +
+      '</div>' +
+      '<div class="home-wallet__item">' +
+        '<span>ДЕМО-СЧЁТ</span>' +
+        '<b id="hm-demo">' + fmt(S.bal.demo) + '</b>' +
+      '</div>' +
+    '</div>' +
+    '<div class="home-wallet__actions">' +
+      '<button class="btn" data-act="go" data-arg="topup">Пополнить</button>' +
+      '<button class="btn ghost" data-act="demoRefill" id="demoBtn" hidden>Пополнить демо</button>' +
+    '</div>' +
+    '<div class="home-wallet__note">Основные фишки начисляет администратор. Демо-фишки бесплатные.</div>' +
+  '</div>';
+
+  // Незавершённые игры
+  if (resume.length) {
+    h += '<div class="card"><div class="muted">Есть незавершённый раунд</div>' +
+      '<div class="row" style="margin-top:8px">' +
+      resume.map(function (g) {
+        var game = GAME_LIST.filter(function (x) {
+          return x[0] === g;
+        })[0];
+
+        return '<button class="btn sm" data-act="go" data-arg="' +
+          g + '">Продолжить: ' + (game ? esc(game[1]) : g) + '</button>';
+      }).join('') +
+      '</div></div>';
+  }
+
+  // Список игр
+  h += '<h2 class="games-heading">ИГРЫ</h2><div class="games-list">';
+
+  GAME_LIST.forEach(function (g) {
+    h += '<button class="game game-row" data-act="go" data-arg="' + g[0] + '">' +
+      '<div class="ic game-icon game-icon-' + g[0] + '"></div>' +
+      '<div class="game-info">' +
+        '<b>' + g[1] + '</b>' +
+        '<span>' + GAME_SUB[g[0]] + '</span>' +
+      '</div>' +
+      '<span class="game-arrow">›</span>' +
+    '</button>';
+  });
+
+  h += '</div><div class="foot">' + esc(cfg.disclaimer || '') + '</div>';
+
+  el.innerHTML = h;
+
+  this.onAcct();
+  this.refresh();
+},
   refresh: function () {
     var m = $('#hm-main'), d = $('#hm-demo');
     if (m) m.textContent = fmt(S.bal.main);
