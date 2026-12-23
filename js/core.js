@@ -208,7 +208,16 @@ async function boot() {
   var v = $('#view');
   v.innerHTML = '<div class="muted" style="padding:40px 0;text-align:center">Загрузка…</div>';
   try {
-    if (T) { T.ready(); T.expand(); try { T.setHeaderColor('#0E1120'); T.setBackgroundColor('#0E1120'); } catch (e) { /* старый клиент */ } }
+    if (T) {
+  T.ready();
+  T.expand();
+  try {
+    T.setHeaderColor('#080818');
+    T.setBackgroundColor('#080818');
+  } catch (e) {
+    /* старый клиент */
+  }
+}
     var j = await api('init');
     S.me = j.me; S.cfg = j.cfg; S.slots = j.slots; S.wheel = j.wheel; S.scratch = j.scratch; S.contacts = j.contacts; S.active = j.active;
     document.title = S.cfg.app_name || 'Club Games';
