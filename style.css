@@ -27,7 +27,24 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:6px 0 0}
 .between{justify-content:space-between}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .game{min-height:112px;border-radius:16px;background:var(--surf);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left}
-.game .ic{width:40px;height:40px;border-radius:12px;background:#262B52;display:flex;align-items:center;justify-content:center}
+.game .ic {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+  font-size: 0;
+}
+
+.game:nth-child(1) .ic { background-image: url('images/slots.png'); }
+.game:nth-child(2) .ic { background-image: url('images/rocket.png'); }
+.game:nth-child(3) .ic { background-image: url('images/blackjack.png'); }
+.game:nth-child(4) .ic { background-image: url('images/mines.png'); }
+.game:nth-child(5) .ic { background-image: url('images/plinko.png'); }
+.game:nth-child(6) .ic { background-image: url('images/wheel.png'); }
+.game:nth-child(7) .ic { background-image: url('images/scratch.png'); }
 .game b{font-size:16px}
 .btn{height:50px;border:0;border-radius:14px;background:var(--gold);color:var(--ink);font-weight:700;font-size:16px;width:100%}
 .btn.green{background:var(--green);color:#052E1C}
