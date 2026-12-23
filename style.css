@@ -158,3 +158,12 @@ body {
 #top {
   background: transparent;
 }
+.game .ic {
+  background-color: transparent !important;
+  color: transparent !important;
+}
+
+.game .ic img,
+.game .ic svg {
+  display: none !important;
+}
