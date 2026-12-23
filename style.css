@@ -167,3 +167,42 @@ body {
 .game .ic svg {
   display: none !important;
 }
+.game .ic.game-icon {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  border-radius: 14px;
+  background-color: transparent !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+
+.game-icon-slots {
+  background-image: url('images/slots.png') !important;
+}
+
+.game-icon-rocket {
+  background-image: url('images/rocket.png') !important;
+}
+
+.game-icon-blackjack {
+  background-image: url('images/blackjack.png') !important;
+}
+
+.game-icon-mines {
+  background-image: url('images/mines.png') !important;
+}
+
+.game-icon-plinko {
+  background-image: url('images/plinko.png') !important;
+}
+
+.game-icon-wheel {
+  background-image: url('images/wheel.png') !important;
+}
+
+.game-icon-scratch {
+  background-image: url('images/scratch.png') !important;
+}
