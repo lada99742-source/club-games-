@@ -22,7 +22,7 @@ const ROUTES = {
   slots_spin: G.Slots_spin, wheel_spin: G.Wheel_spin, scratch_buy: G.Scratch_buy,
   plinko_table: G.Plinko_table, plinko_drop: G.Plinko_drop,
   rocket_start: G.Rocket_start, rocket_poll: G.Rocket_poll, rocket_cashout: G.Rocket_cashout,
-  bj_start: G.Bj_start, bj_hit: G.Bj_hit, bj_stand: G.Bj_stand, bj_double: G.Bj_double, bj_state: G.Bj_state,
+  bj_start: G.Bj_start, bj_hit: G.Bj_hit, bj_stand: G.Bj_stand, bj_double: G.Bj_double, bj_state: G.Bj_state, bj_split: G.Bj_split,
   mines_start: G.Mines_start, mines_open: G.Mines_open, mines_cash: G.Mines_cash, mines_state: G.Mines_state,
   admin_find: A.Admin_find, admin_give: A.Admin_give, admin_take: A.Admin_take,
   admin_orders: A.Admin_orders, admin_orderDone: A.Admin_orderDone, admin_stats: A.Admin_stats
