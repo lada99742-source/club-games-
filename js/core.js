@@ -150,12 +150,74 @@ var GAME_SUB = { slots: 'Три в ряд', rocket: 'Успей забрать',
 // ---------- главный экран ----------
 SCREENS.home = {
   tab: 'home', title: '',
-  mount: function (el) {
+ 
+mount: function (el) {
   var cfg = S.cfg, h = '';
 
   var resume = Object.keys(S.active || {}).filter(function (k) {
     return S.active[k];
   });
+
+  // БЛОК БАЛАНСА
+  h += '<div class="home-wallet">' +
+    '<div class="home-wallet__row">' +
+      '<div class="home-wallet__item">' +
+        '<span>ОСНОВНОЙ СЧЁТ</span>' +
+        '<b id="hm-main">' + fmt(S.bal.main) + '</b>' +
+      '</div>' +
+      '<div class="home-wallet__item">' +
+        '<span>ДЕМО-СЧЁТ</span>' +
+        '<b id="hm-demo">' + fmt(S.bal.demo) + '</b>' +
+      '</div>' +
+    '</div>' +
+    '<div class="home-wallet__actions">' +
+      '<button class="btn" data-act="go" data-arg="topup">ПОПОЛНИТЬ СЧЁТ</button>' +
+      '<button class="btn ghost" data-act="demoRefill" id="demoBtn" hidden>Пополнить демо</button>' +
+    '</div>' +
+    '<div class="home-wallet__note">Основные фишки начисляет администратор после вашего сообщения. Демо-фишки бесплатные.</div>' +
+  '</div>';
+
+  // НЕЗАВЕРШЁННЫЕ ИГРЫ
+  if (resume.length) {
+    h += '<div class="card">' +
+      '<div class="muted">Есть незавершённый раунд</div>' +
+      '<div class="row" style="margin-top:8px">' +
+      resume.map(function (g) {
+        var game = GAME_LIST.filter(function (x) {
+          return x[0] === g;
+        })[0];
+
+        return '<button class="btn sm" data-act="go" data-arg="' +
+          g + '">Продолжить: ' +
+          (game ? esc(game[1]) : g) + '</button>';
+      }).join('') +
+      '</div></div>';
+  }
+
+  // СПИСОК ИГР
+  h += '<h2 class="games-heading">ИГРЫ</h2>';
+  h += '<div class="games-list">';
+
+  GAME_LIST.forEach(function (g) {
+    h += '<button class="game game-row" data-act="go" data-arg="' + g[0] + '">' +
+      '<div class="ic game-icon game-icon-' + g[0] + '"></div>' +
+      '<div class="game-info">' +
+        '<b>' + g[1] + '</b>' +
+        '<span>' + GAME_SUB[g[0]] + '</span>' +
+      '</div>' +
+      '<span class="game-arrow">›</span>' +
+    '</button>';
+  });
+
+  h += '</div>';
+  h += '<div class="foot">' + esc(cfg.disclaimer || '') + '</div>';
+
+  el.innerHTML = h;
+
+  this.onAcct();
+  this.refresh();
+},
+
 
   // Компактный блок баланса
   h += '<div class="home-wallet">' +
