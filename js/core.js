@@ -147,52 +147,133 @@ var GAME_LIST = [
 ];
 var GAME_SUB = { slots: 'Три в ряд', rocket: 'Успей забрать', blackjack: 'До 21', mines: 'Обходи мины', plinko: 'Шарик падает', wheel: 'Крути колесо', scratch: 'Сотри и узнай' };
 
-// ---------- главный экран ----------
+
+/* ---------- главный экран ---------- */
+
 SCREENS.home = {
-  tab: 'home', title: '',
- 
-mount: function (el) {
-  var cfg = S.cfg, h = '';
+  tab: 'home',
+  title: '',
 
-  var resume = Object.keys(S.active || {}).filter(function (k) {
-    return S.active[k];
-  });
+  mount: function (el) {
+    var cfg = S.cfg || {};
+    var h = '';
 
-  // БЛОК БАЛАНСА
-  h += '<div class="home-wallet">' +
-    '<div class="home-wallet__row">' +
-      '<div class="home-wallet__item">' +
-        '<span>ОСНОВНОЙ СЧЁТ</span>' +
-        '<b id="hm-main">' + fmt(S.bal.main) + '</b>' +
+    // Незавершённые игры
+    var resume = Object.keys(S.active || {}).filter(function (k) {
+      return !!S.active[k];
+    });
+
+    // Баланс
+    h += '<div class="home-wallet">' +
+      '<div class="home-wallet__row">' +
+
+        '<div class="home-wallet__item">' +
+          '<span>ОСНОВНОЙ СЧЁТ</span>' +
+          '<b id="hm-main">' + fmt(S.bal.main) + '</b>' +
+        '</div>' +
+
+        '<div class="home-wallet__item">' +
+          '<span>ДЕМО-СЧЁТ</span>' +
+          '<b id="hm-demo">' + fmt(S.bal.demo) + '</b>' +
+        '</div>' +
+
       '</div>' +
-      '<div class="home-wallet__item">' +
-        '<span>ДЕМО-СЧЁТ</span>' +
-        '<b id="hm-demo">' + fmt(S.bal.demo) + '</b>' +
-      '</div>' +
-    '</div>' +
-    '<div class="home-wallet__actions">' +
-      '<button class="btn" data-act="go" data-arg="topup">ПОПОЛНИТЬ СЧЁТ</button>' +
-      '<button class="btn ghost" data-act="demoRefill" id="demoBtn" hidden>Пополнить демо</button>' +
-    '</div>' +
-    '<div class="home-wallet__note">Основные фишки начисляет администратор после вашего сообщения. Демо-фишки бесплатные.</div>' +
-  '</div>';
 
-  // НЕЗАВЕРШЁННЫЕ ИГРЫ
-  if (resume.length) {
-    h += '<div class="card">' +
-      '<div class="muted">Есть незавершённый раунд</div>' +
-      '<div class="row" style="margin-top:8px">' +
-      resume.map(function (g) {
+      '<div class="home-wallet__actions">' +
+        '<button class="btn" data-act="go" data-arg="topup">' +
+          'ПОПОЛНИТЬ СЧЁТ' +
+        '</button>' +
+
+        '<button class="btn ghost" data-act="demoRefill" id="demoBtn" hidden>' +
+          'Пополнить демо' +
+        '</button>' +
+      '</div>' +
+
+      '<div class="home-wallet__note">' +
+        'Основные фишки начисляет администратор после вашего сообщения. Демо-фишки бесплатные.' +
+      '</div>' +
+    '</div>';
+
+    // Незавершённые раунды
+    if (resume.length) {
+      h += '<div class="card">' +
+        '<div class="muted">Есть незавершённый раунд</div>' +
+        '<div class="row" style="margin-top:8px">';
+
+      resume.forEach(function (g) {
         var game = GAME_LIST.filter(function (x) {
           return x[0] === g;
         })[0];
 
-        return '<button class="btn sm" data-act="go" data-arg="' +
-          g + '">Продолжить: ' +
-          (game ? esc(game[1]) : g) + '</button>';
-      }).join('') +
-      '</div></div>';
+        h += '<button class="btn sm" data-act="go" data-arg="' +
+          esc(g) + '">' +
+          'Продолжить: ' +
+          (game ? esc(game[1]) : esc(g)) +
+          '</button>';
+      });
+
+      h += '</div></div>';
+    }
+
+    // Игры
+    h += '<h2 class="games-heading">ИГРЫ</h2>';
+    h += '<div class="games-list">';
+
+    GAME_LIST.forEach(function (g) {
+      h += '<button class="game game-row" data-act="go" data-arg="' +
+        esc(g[0]) + '">' +
+
+        '<div class="ic game-icon game-icon-' + esc(g[0]) + '"></div>' +
+
+        '<div class="game-info">' +
+          '<b>' + esc(g[1]) + '</b>' +
+          '<span>' + esc(GAME_SUB[g[0]] || '') + '</span>' +
+        '</div>' +
+
+        '<span class="game-arrow">›</span>' +
+      '</button>';
+    });
+
+    h += '</div>';
+
+    // Нижняя надпись
+    h += '<div class="foot">' +
+      esc(cfg.disclaimer || '') +
+    '</div>';
+
+    el.innerHTML = h;
+
+    this.refresh();
+  },
+
+  refresh: function () {
+    var m = $('#hm-main');
+    var d = $('#hm-demo');
+
+    if (m) m.textContent = fmt(S.bal.main);
+    if (d) d.textContent = fmt(S.bal.demo);
+
+    var b = $('#demoBtn');
+
+    if (b) {
+      b.hidden = !(S.bal.demo < (S.cfg.demo_refill_below || 100));
+    }
+  },
+
+  onAcct: function () {
+    this.refresh();
   }
+};
+
+ACTS.demoRefill = function () {
+  once(async function () {
+    var j = await api('demoRefill');
+
+    toast('Демо-счёт пополнен на ' + fmt(j.added));
+
+    SCREENS.home.refresh();
+  });
+};
 
   // СПИСОК ИГР
   h += '<h2 class="games-heading">ИГРЫ</h2>';
