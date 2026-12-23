@@ -178,72 +178,332 @@ export async function Rocket_cashout(R, p) {
 }
 
 // ---------- Блэкджек ----------
+
+// ---------- Блэкджек с Split ----------
+
 function bjView(d, done) {
-  const pt = bjTotal(d.player);
-  const v = { player: d.player, pv: pt.total, psoft: pt.soft, bet: d.bet, acct: d.acct, state: d.state };
-  if (done) { v.dealer = d.dealer; v.dv = bjTotal(d.dealer).total; }
-  else { v.dealer = [d.dealer[0]]; v.hidden = true; v.dv = bjVal(d.dealer[0]) === 1 ? 11 : bjVal(d.dealer[0]); }
-  v.canDouble = !done && d.player.length === 2;
+  const active = d.hands[d.active] || d.hands[0];
+  const pt = bjTotal(active.cards);
+
+  const hands = d.hands.map((h) => {
+    const t = bjTotal(h.cards);
+    return {
+      cards: h.cards,
+      total: t.total,
+      soft: t.soft,
+      bet: h.bet,
+      done: !!h.done,
+      bust: !!h.bust,
+      result: h.result || null
+    };
+  });
+
+  const v = {
+    player: active.cards,
+    pv: pt.total,
+    psoft: pt.soft,
+    hands,
+    activeHand: d.active,
+    split: !!d.split,
+    bet: d.bet,
+    currentBet: active.bet,
+    splitBet: d.baseBet,
+    acct: d.acct,
+    state: d.state
+  };
+
+  if (done) {
+    v.dealer = d.dealer;
+    v.dv = bjTotal(d.dealer).total;
+  } else {
+    v.dealer = [d.dealer[0]];
+    v.hidden = true;
+    v.dv = bjVal(d.dealer[0]) === 1 ? 11 : bjVal(d.dealer[0]);
+  }
+
+  v.canDouble = !done && !active.done && active.cards.length === 2;
+  v.canSplit =
+    !done &&
+    !d.split &&
+    d.hands.length === 1 &&
+    !active.done &&
+    active.cards.length === 2 &&
+    bjVal(active.cards[0]) === bjVal(active.cards[1]);
+
   return v;
 }
+
 function bjFinish(R, p, d, result) {
+  const h = d.hands[0];
   let win = 0;
-  if (result === 'win') win = d.bet * 2;
-  else if (result === 'push') win = d.bet;
-  else if (result === 'bj') win = d.bet + Math.floor(d.bet * num(R.C.settings.bj_pay, 1.3));
+
+  if (result === 'win') win = h.bet * 2;
+  else if (result === 'push') win = h.bet;
+  else if (result === 'bj') {
+    win = h.bet + Math.floor(h.bet * num(R.C.settings.bj_pay, 1.3));
+  }
+
+  h.result = result;
+  h.done = true;
+
   credit(R, p, d.acct, win, 'blackjack');
   finishRound(R, p, d.acct, 'blackjack', d.bet, win);
   sessDel(R, p, 'blackjack');
+
   d.state = result;
+
   const v = bjView(d, true);
-  v.win = win; v.result = result;
+  v.win = win;
+  v.result = result;
   return v;
 }
-const bjDealerPlay = (d) => { while (bjTotal(d.dealer).total < 17) d.dealer.push(bjCard()); };
-function bjCompare(d) {
-  const pt = bjTotal(d.player).total, dt = bjTotal(d.dealer).total;
+
+const bjDealerPlay = (d) => {
+  while (bjTotal(d.dealer).total < 17) {
+    d.dealer.push(bjCard());
+  }
+};
+
+function bjCompare(d, hand) {
+  const pt = bjTotal(hand.cards).total;
+  const dt = bjTotal(d.dealer).total;
+
+  if (hand.bust || pt > 21) return 'lose';
   if (dt > 21 || pt > dt) return 'win';
   return pt === dt ? 'push' : 'lose';
 }
+
+async function bjFinishHands(R, p, d) {
+  bjDealerPlay(d);
+
+  let totalWin = 0;
+
+  d.hands.forEach((h) => {
+    const result = bjCompare(d, h);
+    h.result = result;
+    h.done = true;
+
+    if (result === 'win') totalWin += h.bet * 2;
+    else if (result === 'push') totalWin += h.bet;
+  });
+
+  credit(R, p, d.acct, totalWin, 'blackjack');
+  finishRound(R, p, d.acct, 'blackjack', d.bet, totalWin);
+  sessDel(R, p, 'blackjack');
+
+  d.state = 'done';
+
+  const v = bjView(d, true);
+  v.win = totalWin;
+  v.result = totalWin > d.bet ? 'win' : totalWin === d.bet ? 'push' : 'lose';
+
+  return v;
+}
+
+async function bjAdvance(R, p, d) {
+  const next = d.hands.findIndex((h, i) => i > d.active && !h.done);
+
+  if (next !== -1) {
+    d.active = next;
+    sessSet(R, p, 'blackjack', d);
+    return bjView(d, false);
+  }
+
+  return bjFinishHands(R, p, d);
+}
+
 async function bjLoad(R, p) {
   const d = await sessGet(R.env, String(p.v.uid), 'blackjack');
-  if (!d || d.state !== 'play') throw new Error('Раунд не найден');
+
+  if (!d || d.state !== 'play') {
+    throw new Error('Раунд не найден');
+  }
+
   return d;
 }
+
 export async function Bj_start(R, p, b) {
-  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct);
+  const acct = checkAcct(b.acct);
+  const bet = checkBet(R, b.bet, acct);
+
   await abandon(R, p, acct, 'blackjack');
   debit(R, p, acct, bet, 'blackjack');
-  const d = { acct, bet, player: [bjCard(), bjCard()], dealer: [bjCard(), bjCard()], state: 'play' };
-  const pbj = bjIsBJ(d.player), dbj = bjIsBJ(d.dealer), up = bjVal(d.dealer[0]);
-  if ((up === 10 || d.dealer[0] === 1) && dbj) return bjFinish(R, p, d, pbj ? 'push' : 'lose');
-  if (pbj) return bjFinish(R, p, d, 'bj');
+
+  const d = {
+    acct,
+    bet,
+    baseBet: bet,
+    player: [],
+    hands: [
+      {
+        cards: [bjCard(), bjCard()],
+        bet,
+        done: false,
+        bust: false,
+        result: null
+      }
+    ],
+    active: 0,
+    dealer: [bjCard(), bjCard()],
+    split: false,
+    state: 'play'
+  };
+
+  const pbj = bjIsBJ(d.hands[0].cards);
+  const dbj = bjIsBJ(d.dealer);
+  const up = bjVal(d.dealer[0]);
+
+  if ((up === 10 || d.dealer[0] === 1) && dbj) {
+    return bjFinish(R, p, d, pbj ? 'push' : 'lose');
+  }
+
+  if (pbj) {
+    return bjFinish(R, p, d, 'bj');
+  }
+
   sessSet(R, p, 'blackjack', d);
   return bjView(d, false);
 }
+
+export async function Bj_split(R, p) {
+  const d = await bjLoad(R, p);
+
+  if (d.split || d.hands.length !== 1) {
+    throw new Error('Разделить карты можно только один раз');
+  }
+
+  const h = d.hands[0];
+
+  if (
+    h.cards.length !== 2 ||
+    bjVal(h.cards[0]) !== bjVal(h.cards[1])
+  ) {
+    throw new Error('Эти карты нельзя разделить');
+  }
+
+  const splitBet = d.baseBet;
+
+  debit(R, p, d.acct, splitBet, 'blackjack');
+  d.bet += splitBet;
+
+  const c1 = h.cards[0];
+  const c2 = h.cards[1];
+  const splitAces = c1 === 1 && c2 === 1;
+
+  d.hands = [
+    {
+      cards: [c1, bjCard()],
+      bet: splitBet,
+      done: false,
+      bust: false,
+      result: null
+    },
+    {
+      cards: [c2, bjCard()],
+      bet: splitBet,
+      done: false,
+      bust: false,
+      result: null
+    }
+  ];
+
+  d.split = true;
+  d.splitAces = splitAces;
+  d.active = 0;
+
+  // После разделения тузов каждая рука получает
+  // только одну карту и автоматически останавливается.
+  if (splitAces) {
+    d.hands.forEach((hand) => {
+      hand.done = true;
+    });
+
+    return bjFinishHands(R, p, d);
+  }
+
+  // 21 после Split не считается натуральным блэкджеком.
+  d.hands.forEach((hand) => {
+    if (bjTotal(hand.cards).total === 21) {
+      hand.done = true;
+    }
+  });
+
+  if (d.hands[0].done) {
+    d.active = 1;
+
+    if (d.hands[1].done) {
+      return bjFinishHands(R, p, d);
+    }
+  }
+
+  sessSet(R, p, 'blackjack', d);
+  return bjView(d, false);
+}
+
 export async function Bj_hit(R, p) {
   const d = await bjLoad(R, p);
-  d.player.push(bjCard());
-  const t = bjTotal(d.player).total;
-  if (t > 21) return bjFinish(R, p, d, 'lose');
-  if (t === 21) { bjDealerPlay(d); return bjFinish(R, p, d, bjCompare(d)); }
+  const h = d.hands[d.active];
+
+  if (!h || h.done) throw new Error('Эта рука уже завершена');
+
+  h.cards.push(bjCard());
+
+  const total = bjTotal(h.cards).total;
+
+  if (total > 21) {
+    h.bust = true;
+    h.done = true;
+    return bjAdvance(R, p, d);
+  }
+
+  if (total === 21) {
+    h.done = true;
+    return bjAdvance(R, p, d);
+  }
+
   sessSet(R, p, 'blackjack', d);
   return bjView(d, false);
 }
-export async function Bj_stand(R, p) { const d = await bjLoad(R, p); bjDealerPlay(d); return bjFinish(R, p, d, bjCompare(d)); }
+
+export async function Bj_stand(R, p) {
+  const d = await bjLoad(R, p);
+  const h = d.hands[d.active];
+
+  if (!h || h.done) throw new Error('Эта рука уже завершена');
+
+  h.done = true;
+  return bjAdvance(R, p, d);
+}
+
 export async function Bj_double(R, p) {
   const d = await bjLoad(R, p);
-  if (d.player.length !== 2) throw new Error('Удвоить можно только на первых двух картах');
-  debit(R, p, d.acct, d.bet, 'blackjack');
-  d.bet *= 2;
-  d.player.push(bjCard());
-  if (bjTotal(d.player).total > 21) return bjFinish(R, p, d, 'lose');
-  bjDealerPlay(d);
-  return bjFinish(R, p, d, bjCompare(d));
+  const h = d.hands[d.active];
+
+  if (!h || h.done || h.cards.length !== 2) {
+    throw new Error('Удвоить можно только на первых двух картах');
+  }
+
+  debit(R, p, d.acct, h.bet, 'blackjack');
+
+  h.bet *= 2;
+  d.bet += h.bet / 2;
+
+  h.cards.push(bjCard());
+  h.done = true;
+
+  if (bjTotal(h.cards).total > 21) {
+    h.bust = true;
+  }
+
+  return bjAdvance(R, p, d);
 }
+
 export async function Bj_state(R, p) {
   const d = await sessGet(R.env, String(p.v.uid), 'blackjack');
-  return d ? bjView(d, false) : { none: true };
+
+  return d && d.state === 'play'
+    ? bjView(d, false)
+    : { none: true };
 }
 
 // ---------- Мины ----------
