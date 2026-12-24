@@ -192,7 +192,7 @@ function go(name, arg, noPush) {
   CUR_NAME = name;
 
   $('#title').textContent =
-    sc.title || S.cfg.app_name || 'CHIPALINO GAMES';
+  sc.title || 'CHIPALINO GAMES';
 
   $('#back').hidden = !!sc.tab;
 
@@ -644,7 +644,7 @@ async function boot() {
     S.contacts = j.contacts;
     S.active = j.active;
 
-    document.title = S.cfg.app_name || 'CHIPALINO GAMES';
+    document.title = 'CHIPALINO GAMES';
 
     renderBal();
     setBet(S.bet);
