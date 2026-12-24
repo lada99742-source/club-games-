@@ -426,3 +426,68 @@ body {
   color: #ef5965;
 }
 
+/* ===== CHIPALINO GAME MASCOTS ===== */
+
+.game-mascot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(190, 45, 60, .35);
+  border-radius: 18px;
+  background: linear-gradient(135deg, #211419, #111116);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .25);
+}
+
+.game-mascot__image {
+  width: 112px;
+  height: 112px;
+  flex: 0 0 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-mascot__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.game-mascot__speech {
+  flex: 1;
+  min-width: 0;
+  padding: 13px;
+  border-radius: 14px;
+  background: #29151a;
+  border: 1px solid rgba(190, 45, 60, .3);
+}
+
+.game-mascot__speech b {
+  display: block;
+  color: #ef5965;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+
+.game-mascot__speech span {
+  display: block;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (max-width: 380px) {
+  .game-mascot__image {
+    width: 88px;
+    height: 88px;
+    flex-basis: 88px;
+  }
+
+  .game-mascot {
+    gap: 9px;
+    padding: 10px;
+  }
+}
+
