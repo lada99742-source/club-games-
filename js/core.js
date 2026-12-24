@@ -695,12 +695,6 @@ SCREENS.home = {
       return !!S.active[k];
     });
 
-    // Выбор языка при первом запуске
-    if (!localStorage.getItem('lang') &&
-        typeof languagePickerHTML === 'function') {
-      h += languagePickerHTML();
-    }
-
     // Баланс
     h +=
       '<div class="home-wallet">' +
