@@ -490,4 +490,34 @@ body {
     padding: 10px;
   }
 }
+/* CHIPALINO — переключатель языка */
 
+.language-card {
+  background: linear-gradient(145deg, #211014, #111014) !important;
+  border: 1px solid rgba(255, 65, 75, .35) !important;
+  border-radius: 16px !important;
+  padding: 16px !important;
+}
+
+.language-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+
+.language-picker button {
+  min-height: 44px;
+  border-radius: 11px;
+  border: 1px solid #493039;
+  background: #171116;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.language-picker button.on {
+  background: linear-gradient(135deg, #a91525, #ed2638);
+  border-color: #ff4555;
+  color: #fff;
+  box-shadow: 0 0 14px rgba(237, 38, 56, .25);
+}
