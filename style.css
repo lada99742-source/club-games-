@@ -366,3 +366,63 @@ body {
 .game-row .game-icon-scratch {
   background-image: url('images/scratch.png') !important;
 }
+
+/* ===== CHIPALINO — НИЖНЕЕ МЕНЮ ===== */
+
+#tabs {
+  background: linear-gradient(180deg, #211419 0%, #151116 100%) !important;
+  border-top: 1px solid #55242d !important;
+  box-shadow: 0 -5px 22px rgba(0, 0, 0, .35);
+  height: 70px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+#tabs button {
+  color: #a99a9e !important;
+  transition: .2s;
+}
+
+#tabs button.on {
+  color: #ef5965 !important;
+  background: rgba(190, 45, 60, .12);
+}
+
+#tabs button:active {
+  background: rgba(190, 45, 60, .2);
+}
+
+/* ===== ПЕРЕКЛЮЧАТЕЛЬ ДЕМО / ОСНОВНОЙ ===== */
+
+.acct {
+  background: linear-gradient(135deg, #211419, #151116) !important;
+  border: 1px solid #55242d !important;
+  border-radius: 12px;
+  padding: 3px;
+}
+
+.acct button {
+  color: #c0aeb2 !important;
+  border-radius: 9px;
+  transition: .2s;
+}
+
+.acct button.on {
+  background: linear-gradient(135deg, #d94a58, #a9273a) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 9px rgba(190, 45, 60, .3);
+}
+
+/* ===== КНОПКИ СЧЕТОВ НА ГЛАВНОМ ЭКРАНЕ ===== */
+
+.home-wallet__actions .btn,
+.acct button.on {
+  background: linear-gradient(135deg, #d94a58, #a9273a);
+  color: #fff;
+}
+
+/* ===== АКТИВНЫЕ ЭЛЕМЕНТЫ ===== */
+
+#tabs button.on svg {
+  color: #ef5965;
+}
+
