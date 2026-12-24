@@ -519,58 +519,6 @@ ACTS.plDrop = function () {
   });
 };
 
-ACTS.plDrop = function () {
-  once(async function () {
-    var bet = getBet(), me = SCREENS.plinko;
-
-    lockBet(true);
-    $('#pldrop').disabled = true;
-    $('#plset').classList.add('locked');
-    setBanner('#res');
-
-    PL.hit = -1;
-
-    var j;
-
-    try {
-      j = await api('plinko_drop', {
-        acct: S.acct,
-        bet: bet,
-        rows: PL.rows,
-        risk: PL.risk
-      });
-    } catch (e) {
-      lockBet(false);
-      $('#pldrop').disabled = false;
-      $('#plset').classList.remove('locked');
-      throw e;
-    }
-
-    PL.mults = j.mults;
-
-    await plAnim(j.path);
-
-    if (CUR !== me) return;
-
-    PL.hit = j.bucket;
-    plDraw(null);
-
-    if (j.win > bet) {
-      setBanner('#res', 'win', 'Выигрыш x' + j.mult, '+' + fmt(j.win));
-      gameReact('plinko', 'win');
-    } else if (j.win === bet) {
-      setBanner('#res', 'push', 'Возврат ставки', fmt(j.win));
-    } else {
-      setBanner('#res', 'lose', 'Множитель x' + j.mult, '−' + fmt(bet - j.win));
-      gameReact('plinko', 'lose');
-    }
-
-    lockBet(false);
-    $('#pldrop').disabled = false;
-    $('#plset').classList.remove('locked');
-  });
-};
-
 
 /* ================= КОЛЕСО ================= */
 var WH = { rot: 0 };
