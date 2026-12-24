@@ -2,7 +2,16 @@
 /* games2.js — Plinko, Колесо, Скретч-карты */
 
 /* ================= PLINKO ================= */
-var PL = { rows: 12, risk: 'mid', mults: [], hit: -1 };
+
+/* ================= PLINKO ================= */
+
+var PL = {
+  rows: 12,
+  risk: 'mid',
+  count: 1,
+  mults: [],
+  hit: -1
+};
 
 function plGeom(cv) {
   var w = cv.clientWidth, pad = 14;
@@ -10,18 +19,30 @@ function plGeom(cv) {
   var dy = Math.min(dx * 0.95, 26);
   var top = 22, h = top + PL.rows * dy + 46;
 
-  return { w: w, h: h, pad: pad, dx: dx, dy: dy, top: top, cx: w / 2 };
+  return {
+    w: w,
+    h: h,
+    pad: pad,
+    dx: dx,
+    dy: dy,
+    top: top,
+    cx: w / 2
+  };
 }
 
 function plPos(g, k, rights) {
-  return { x: g.cx + (rights - k / 2) * g.dx, y: g.top + k * g.dy };
+  return {
+    x: g.cx + (rights - k / 2) * g.dx,
+    y: g.top + k * g.dy
+  };
 }
 
-function plDraw(ball) {
+function plDraw(balls) {
   var cv = $('#plcv');
   if (!cv) return;
 
-  var g = plGeom(cv), dpr = window.devicePixelRatio || 1;
+  var g = plGeom(cv);
+  var dpr = window.devicePixelRatio || 1;
 
   cv.style.height = g.h + 'px';
 
@@ -35,23 +56,28 @@ function plDraw(ball) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, g.w, g.h);
 
+  // Штырьки
   c.fillStyle = '#3A4180';
 
   for (var k = 0; k < PL.rows; k++) {
     for (var j = 0; j <= k; j++) {
       var p = plPos(g, k, j);
+
       c.beginPath();
-      c.arc(p.x, p.y + g.dy * 0.0, 2.6, 0, Math.PI * 2);
+      c.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
       c.fill();
     }
   }
 
+  // Секторы
   var by = g.top + PL.rows * g.dy + 8;
   var bw = g.dx - 3;
 
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = '600 ' + Math.max(8, Math.min(12, g.dx * 0.36)) + 'px Inter, sans-serif';
+  c.font = '600 ' +
+    Math.max(8, Math.min(12, g.dx * 0.36)) +
+    'px Inter, sans-serif';
 
   for (var i = 0; i <= PL.rows; i++) {
     var m = PL.mults[i];
@@ -59,7 +85,9 @@ function plDraw(ball) {
 
     var q = plPos(g, PL.rows, i);
 
-    c.fillStyle = m >= 2 ? '#0F2E24' : m >= 1 ? '#3A2F10' : '#262B52';
+    c.fillStyle =
+      m >= 2 ? '#0F2E24' :
+      m >= 1 ? '#3A2F10' : '#262B52';
 
     if (i === PL.hit) {
       c.fillStyle = m >= 1 ? '#1F6B50' : '#4A5299';
@@ -67,15 +95,26 @@ function plDraw(ball) {
 
     c.fillRect(q.x - bw / 2, by, bw, 26);
 
-    c.fillStyle = m >= 2 ? '#34D399' : m >= 1 ? '#F6BE42' : '#A6ACCB';
+    c.fillStyle =
+      m >= 2 ? '#34D399' :
+      m >= 1 ? '#F6BE42' : '#A6ACCB';
+
     c.fillText(String(m), q.x, by + 13);
   }
 
-  if (ball) {
-    c.beginPath();
-    c.arc(ball.x, ball.y, 6, 0, Math.PI * 2);
-    c.fillStyle = '#F6BE42';
-    c.fill();
+  // Один или несколько шариков
+  if (balls) {
+    var list = Array.isArray(balls) ? balls : [balls];
+
+    list.forEach(function (ball) {
+      c.beginPath();
+      c.arc(ball.x, ball.y, 6, 0, Math.PI * 2);
+      c.fillStyle = ball.color || '#F6BE42';
+      c.fill();
+      c.strokeStyle = '#FFF1B8';
+      c.lineWidth = 1;
+      c.stroke();
+    });
   }
 }
 
@@ -87,44 +126,111 @@ async function plLoad() {
 
   PL.mults = j.mults;
   PL.hit = -1;
+
   plDraw(null);
 }
 
-function plAnim(path) {
-  var cv = $('#plcv'), g = plGeom(cv), pts = [];
-  var rights = 0, k;
+// Анимация нескольких шариков с небольшим интервалом
+function plAnimBatch(paths) {
+  var cv = $('#plcv');
 
-  pts.push(plPos(g, 0, 0));
-
-  for (k = 0; k < path.length; k++) {
-    rights += path[k];
-    pts.push(plPos(g, k + 1, rights));
+  if (!cv || !paths.length) {
+    return Promise.resolve();
   }
 
-  var seg = reduced() ? 20 : 170;
-  var total = seg * path.length;
+  var g = plGeom(cv);
+  var seg = reduced() ? 30 : 280;
+  var delay = reduced() ? 100 : 500;
+
+  var balls = paths.map(function (path, index) {
+    var pts = [];
+    var rights = 0;
+
+    pts.push(plPos(g, 0, 0));
+
+    for (var k = 0; k < path.length; k++) {
+      rights += path[k];
+      pts.push(plPos(g, k + 1, rights));
+    }
+
+    return {
+      pts: pts,
+      start: index * delay,
+      duration: path.length * seg,
+      color: [
+        '#F6BE42',
+        '#FF7188',
+        '#54D8FF',
+        '#B38AFF',
+        '#6EE7B7',
+        '#FF9C54',
+        '#FFFFFF',
+        '#E879F9',
+        '#A3E635',
+        '#60A5FA'
+      ][index % 10]
+    };
+  });
+
+  var total = 0;
+
+  balls.forEach(function (ball) {
+    total = Math.max(
+      total,
+      ball.start + ball.duration
+    );
+  });
 
   return new Promise(function (resolve) {
     var t0 = performance.now();
 
-    (function frame(now) {
-      var t = Math.min(now - t0, total);
-      var i = Math.min(Math.floor(t / seg), path.length - 1);
-      var f = (t - i * seg) / seg;
+    function frame(now) {
+      if (!$('#plcv')) {
+        resolve();
+        return;
+      }
 
-      var a = pts[i], b = pts[i + 1];
+      var elapsed = now - t0;
+      var visible = [];
 
-      plDraw({
-        x: a.x + (b.x - a.x) * f,
-        y: a.y + (b.y - a.y) * f - Math.sin(Math.PI * f) * g.dy * 0.35
+      balls.forEach(function (ball) {
+        var t = elapsed - ball.start;
+
+        if (t < 0) return;
+
+        t = Math.min(t, ball.duration);
+
+        var i = Math.min(
+          Math.floor(t / seg),
+          ball.pts.length - 2
+        );
+
+        var f = Math.min(
+          1,
+          (t - i * seg) / seg
+        );
+
+        var a = ball.pts[i];
+        var b = ball.pts[i + 1];
+
+        visible.push({
+          x: a.x + (b.x - a.x) * f,
+          y: a.y + (b.y - a.y) * f -
+            Math.sin(Math.PI * f) * g.dy * 0.35,
+          color: ball.color
+        });
       });
 
-      if (t < total) {
+      plDraw(visible);
+
+      if (elapsed < total) {
         requestAnimationFrame(frame);
       } else {
         resolve();
       }
-    })(t0);
+    }
+
+    requestAnimationFrame(frame);
   });
 }
 
@@ -134,30 +240,101 @@ SCREENS.plinko = {
   mount: function (el) {
     el.innerHTML =
       gameMascotHTML('plinko') +
-      '<div class="pl"><canvas id="plcv"></canvas></div><div id="res"></div>' +
 
-      '<div class="card" id="plset"><div class="muted" style="margin-bottom:6px">Ряды</div><div class="seg" id="plrows">' +
-      [8, 12, 16].map(function (n) {
-        return '<button data-act="plRows" data-arg="' + n + '" class="' +
-          (n === PL.rows ? 'on' : '') + '">' + n + '</button>';
-      }).join('') +
+      '<div class="pl"><canvas id="plcv"></canvas></div>' +
 
-      '</div><div class="muted" style="margin:10px 0 6px">Риск</div><div class="seg" id="plrisk">' +
-      [['low', 'Низкий'], ['mid', 'Средний'], ['high', 'Высокий']].map(function (r) {
-        return '<button data-act="plRisk" data-arg="' + r[0] + '" class="' +
-          (r[0] === PL.risk ? 'on' : '') + '">' + r[1] + '</button>';
-      }).join('') +
+      '<div id="res"></div>' +
 
-      '</div></div>' + betBox() +
-      '<button class="btn" id="pldrop" data-act="plDrop">Бросить шарик</button>';
+      '<div class="card" id="plset">' +
+
+        '<div class="muted" style="margin-bottom:6px">Количество шариков</div>' +
+
+        '<div class="seg" id="plcount">' +
+
+          [1, 3, 5, 10].map(function (n) {
+            return '<button data-act="plCount" data-arg="' + n +
+              '" class="' + (n === PL.count ? 'on' : '') + '">' +
+              n + '</button>';
+          }).join('') +
+
+        '</div>' +
+
+        '<div class="muted" style="margin:12px 0 6px">Ряды</div>' +
+
+        '<div class="seg" id="plrows">' +
+
+          [8, 12, 16].map(function (n) {
+            return '<button data-act="plRows" data-arg="' + n +
+              '" class="' + (n === PL.rows ? 'on' : '') + '">' +
+              n + '</button>';
+          }).join('') +
+
+        '</div>' +
+
+        '<div class="muted" style="margin:12px 0 6px">Риск</div>' +
+
+        '<div class="seg" id="plrisk">' +
+
+          [['low', 'Низкий'], ['mid', 'Средний'], ['high', 'Высокий']]
+            .map(function (r) {
+              return '<button data-act="plRisk" data-arg="' + r[0] +
+                '" class="' + (r[0] === PL.risk ? 'on' : '') + '">' +
+                r[1] + '</button>';
+            }).join('') +
+
+        '</div>' +
+
+        '<div class="muted" id="pltotal" style="margin-top:12px">' +
+          'Ставка за шарик: ' + fmt(S.bet) +
+          ' · Всего: ' + fmt(S.bet * PL.count) +
+        '</div>' +
+
+      '</div>' +
+
+      betBox() +
+
+      '<button class="btn" id="pldrop" data-act="plDrop">' +
+        'Бросить 1 шарик' +
+      '</button>';
 
     plDraw(null);
+
     plLoad().catch(function (e) {
       toast(e.message);
     });
+  },
+
+  refresh: function () {
+    var total = $('#pltotal');
+
+    if (total) {
+      total.textContent =
+        'Ставка за шарик: ' + fmt(S.bet) +
+        ' · Всего: ' + fmt(S.bet * PL.count);
+    }
   }
 };
 
+// Количество шариков
+ACTS.plCount = function (n, btn) {
+  PL.count = Number(n);
+
+  $$('#plcount button').forEach(function (b) {
+    b.classList.toggle('on', b === btn);
+  });
+
+  var drop = $('#pldrop');
+
+  if (drop) {
+    drop.textContent = 'Бросить ' + PL.count +
+      (PL.count === 1 ? ' шарик' :
+      PL.count < 5 ? ' шарика' : ' шариков');
+  }
+
+  SCREENS.plinko.refresh();
+};
+
+// Количество рядов
 ACTS.plRows = function (n, btn) {
   PL.rows = Number(n);
 
@@ -168,6 +345,7 @@ ACTS.plRows = function (n, btn) {
   once(plLoad);
 };
 
+// Риск
 ACTS.plRisk = function (r, btn) {
   PL.risk = r;
 
@@ -176,6 +354,171 @@ ACTS.plRisk = function (r, btn) {
   });
 
   once(plLoad);
+};
+
+// Запуск серии
+ACTS.plDrop = function () {
+  once(async function () {
+    var bet = getBet();
+    var count = PL.count;
+    var me = SCREENS.plinko;
+
+    var results = [];
+    var paths = [];
+    var totalWin = 0;
+    var errorMessage = '';
+
+    lockBet(true);
+
+    $('#pldrop').disabled = true;
+    $('#plset').classList.add('locked');
+
+    setBanner('#res');
+
+    PL.hit = -1;
+
+    try {
+      // Отдельный серверный запрос для каждого шарика
+      for (var i = 0; i < count; i++) {
+        if (CUR !== me) return;
+
+        try {
+          var j = await api('plinko_drop', {
+            acct: S.acct,
+            bet: bet,
+            rows: PL.rows,
+            risk: PL.risk
+          });
+
+          PL.mults = j.mults;
+          paths.push(j.path);
+
+          results.push({
+            win: Number(j.win) || 0,
+            mult: Number(j.mult) || 0,
+            bucket: j.bucket
+          });
+
+          totalWin += Number(j.win) || 0;
+
+        } catch (e) {
+          errorMessage = e.message || 'Ошибка сервера';
+          break;
+        }
+      }
+
+      if (CUR !== me) return;
+
+      if (!results.length) {
+        throw new Error(errorMessage || 'Не удалось запустить шарики');
+      }
+
+      // Анимация всей серии
+      await plAnimBatch(paths);
+
+      if (CUR !== me) return;
+
+      // Подсветка последнего сектора
+      PL.hit = results[results.length - 1].bucket;
+      plDraw(null);
+
+      var totalBet = bet * results.length;
+      var net = totalWin - totalBet;
+
+      // Результаты каждого шарика
+      var details = results.map(function (r, index) {
+        var profit = r.win - bet;
+
+        var cls = profit > 0 ? 'pos' :
+          profit < 0 ? 'neg' : 'muted';
+
+        return '<div style="display:flex;justify-content:space-between;' +
+          'gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
+
+          '<span>Шарик ' + (index + 1) +
+          ' · x' + r.mult + '</span>' +
+
+          '<b class="' + cls + '">' +
+          (profit > 0 ? '+' : '') + fmt(profit) +
+          '</b>' +
+
+          '</div>';
+      }).join('');
+
+      var summary =
+        '<div class="card" style="margin-top:10px">' +
+
+          '<div class="muted" style="margin-bottom:8px">' +
+            'Результаты шариков: ' +
+            results.length + ' из ' + count +
+          '</div>' +
+
+          details +
+
+          '<div style="display:flex;justify-content:space-between;' +
+            'margin-top:12px;gap:8px">' +
+            '<span class="muted">Общая ставка</span>' +
+            '<b>' + fmt(totalBet) + '</b>' +
+          '</div>' +
+
+          '<div style="display:flex;justify-content:space-between;' +
+            'margin-top:7px;gap:8px">' +
+            '<span class="muted">Общий выигрыш</span>' +
+            '<b>' + fmt(totalWin) + '</b>' +
+          '</div>' +
+
+        '</div>';
+
+      if (net > 0) {
+        setBanner(
+          '#res',
+          'win',
+          'Итог серии: выигрыш',
+          '+' + fmt(net)
+        );
+
+        gameReact('plinko', 'win');
+
+      } else if (net === 0) {
+        setBanner(
+          '#res',
+          'push',
+          'Итог серии: возврат',
+          fmt(totalWin)
+        );
+
+      } else {
+        setBanner(
+          '#res',
+          'lose',
+          'Итог серии: проигрыш',
+          '−' + fmt(Math.abs(net))
+        );
+
+        gameReact('plinko', 'lose');
+      }
+
+      $('#res').innerHTML += summary;
+
+      if (errorMessage) {
+        toast(
+          'Завершено ' + results.length +
+          ' из ' + count + '. ' + errorMessage
+        );
+      }
+
+    } finally {
+      if (CUR === me) {
+        lockBet(false);
+
+        var drop = $('#pldrop');
+        var settings = $('#plset');
+
+        if (drop) drop.disabled = false;
+        if (settings) settings.classList.remove('locked');
+      }
+    }
+  });
 };
 
 ACTS.plDrop = function () {
