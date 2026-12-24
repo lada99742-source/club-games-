@@ -1,4 +1,3 @@
-
 /* games2.js — Plinko, Колесо, Скретч-карты */
 
 /* ================= PLINKO ================= */
@@ -230,6 +229,13 @@ function plAnimBatch(paths) {
 
     requestAnimationFrame(frame);
   });
+}
+
+
+// Совместимость со старым вызовом plAnim(path).
+// Если где-то остался старый код, он будет использовать новую анимацию.
+function plAnim(path) {
+  return plAnimBatch([path]);
 }
 
 SCREENS.plinko = {
