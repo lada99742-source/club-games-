@@ -20,11 +20,9 @@ async function hmac(keyBytes, msg) {
 const hex = (u8) =>
   [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-// Правильная проверка подписи Telegram
+// Проверка подписи по алгоритму Telegram
 export async function signDcs(dcs, botToken) {
-  // ВАЖНО: ключ — BOT_TOKEN, сообщение — WebAppData
-  const secret = await hmac(enc.encode(botToken), 'WebAppData');
-
+  const secret = await hmac(enc.encode('WebAppData'), botToken);
   return hex(await hmac(secret, dcs));
 }
 
@@ -75,3 +73,4 @@ export async function verifyInitData(env, initData) {
 
   return JSON.parse(user);
 }
+
