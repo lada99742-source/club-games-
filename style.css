@@ -521,3 +521,360 @@ body {
   color: #fff;
   box-shadow: 0 0 14px rgba(237, 38, 56, .25);
 }
+
+/* ==========================================
+   CHIPALINO GAMES — GLOBAL REDESIGN
+   ЕДИНЫЙ СТИЛЬ ВСЕХ РАЗДЕЛОВ И ИГР
+========================================== */
+
+:root {
+  --bg: #09090d;
+  --surf: #171116;
+  --surf2: #211419;
+  --line: #48242b;
+  --text: #ffffff;
+  --muted: #a99a9e;
+  --gold: #ef5965;
+  --violet: #a9273a;
+  --green: #ef5965;
+  --red: #ff4555;
+  --ink: #ffffff;
+}
+
+/* ОБЩИЙ ФОН */
+
+html,
+body {
+  background-color: #09090d !important;
+  background-image:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(130, 15, 30, .22),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 0% 65%,
+      rgba(75, 10, 20, .15),
+      transparent 45%
+    ),
+    linear-gradient(
+      180deg,
+      #09090d 0%,
+      #111014 55%,
+      #09090d 100%
+    ) !important;
+  background-attachment: fixed !important;
+  color: #fff !important;
+}
+
+#app,
+#view,
+#top {
+  background: transparent !important;
+}
+
+/* ВСЕ КАРТОЧКИ */
+
+.card,
+.machine,
+.stage,
+.pl,
+.table,
+.home-wallet,
+.game-mascot,
+.language-card {
+  background: linear-gradient(
+    145deg,
+    #211419 0%,
+    #171116 65%,
+    #111014 100%
+  ) !important;
+
+  border: 1px solid #55242d !important;
+  border-radius: 18px !important;
+  box-shadow: 0 7px 22px rgba(0, 0, 0, .22);
+}
+
+/* ЗАГОЛОВКИ */
+
+h1,
+h2,
+h3,
+.title,
+.games-heading {
+  color: #fff !important;
+}
+
+/* КНОПКИ */
+
+.btn {
+  background: linear-gradient(
+    135deg,
+    #e34b5b,
+    #a9273a
+  ) !important;
+
+  color: #fff !important;
+  border: 1px solid rgba(255, 100, 110, .25) !important;
+  border-radius: 13px !important;
+  box-shadow: 0 4px 14px rgba(190, 45, 60, .16);
+}
+
+.btn:active {
+  transform: scale(.98);
+}
+
+.btn.green {
+  background: linear-gradient(135deg, #e34b5b, #a9273a) !important;
+  color: #fff !important;
+}
+
+.btn.ghost,
+.btn.red {
+  background: #211419 !important;
+  color: #ff6875 !important;
+  border: 1px solid #79303c !important;
+}
+
+/* ПОЛЯ ВВОДА */
+
+input,
+select,
+textarea,
+.field,
+.betin,
+.autoin {
+  background: #100e12 !important;
+  color: #fff !important;
+  border: 1px solid #48242b !important;
+  border-radius: 11px !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: #d94a58 !important;
+}
+
+/* ПЕРЕКЛЮЧАТЕЛИ */
+
+.seg {
+  background: #100e12 !important;
+  border: 1px solid #48242b !important;
+}
+
+.seg button {
+  color: #b5a5aa !important;
+}
+
+.seg button.on {
+  background: linear-gradient(135deg, #d94a58, #a9273a) !important;
+  color: #fff !important;
+}
+
+/* СТАВКИ И ФИШКИ */
+
+.chip {
+  background: #211419 !important;
+  color: #fff !important;
+  border: 1px solid #48242b !important;
+}
+
+.chip.on {
+  background: linear-gradient(135deg, #d94a58, #a9273a) !important;
+  border-color: #ed5967 !important;
+  color: #fff !important;
+}
+
+/* БЛЭКДЖЕК */
+
+.table {
+  background: linear-gradient(
+    145deg,
+    #24151b,
+    #130f14
+  ) !important;
+
+  border-color: #71303b !important;
+}
+
+.score {
+  color: #f0c3c8 !important;
+}
+
+/* МИНЫ */
+
+.mc {
+  background: linear-gradient(145deg, #28171e, #171116) !important;
+  border: 1px solid #55242d !important;
+}
+
+.mc.open {
+  background: linear-gradient(145deg, #48202b, #29151a) !important;
+  border-color: #d94a58 !important;
+}
+
+.mc.boom {
+  background: linear-gradient(145deg, #8e1e31, #45121e) !important;
+  border-color: #ff4555 !important;
+}
+
+/* PLINKO */
+
+.pl {
+  background: linear-gradient(145deg, #211419, #111014) !important;
+  border: 1px solid #55242d !important;
+}
+
+.pl canvas {
+  border-radius: 12px;
+}
+
+/* КОЛЕСО */
+
+.wheelbox {
+  filter: drop-shadow(0 8px 18px rgba(190, 45, 60, .15));
+}
+
+/* СКРЕТЧ */
+
+.sc {
+  background-color: #211419 !important;
+  border-color: #55242d !important;
+  color: #fff !important;
+}
+
+.sc.cover {
+  background: repeating-linear-gradient(
+    45deg,
+    #57202c 0 8px,
+    #35151e 8px 16px
+  ) !important;
+}
+
+.sc.show {
+  background: linear-gradient(145deg, #301820, #1a1117) !important;
+}
+
+.sc.hit {
+  background: linear-gradient(145deg, #55202d, #30151d) !important;
+  border-color: #ef5965 !important;
+  color: #ff8992 !important;
+}
+
+/* СЛОТЫ */
+
+.machine {
+  background: linear-gradient(145deg, #211419, #111014) !important;
+}
+
+.reel {
+  background: #100e12 !important;
+  border: 1px solid #48242d;
+}
+
+/* РАКЕТА */
+
+.stage {
+  background: linear-gradient(145deg, #211419, #111014) !important;
+  border-color: #55242d !important;
+}
+
+/* РЕЗУЛЬТАТЫ */
+
+.banner.win,
+.banner.lose,
+.banner.push {
+  background: linear-gradient(145deg, #211419, #151116) !important;
+  border: 1px solid #71303b !important;
+}
+
+.banner.win b,
+.banner.lose b,
+.banner.push b {
+  color: #ff6875 !important;
+}
+
+/* ИСТОРИЯ */
+
+.hist span,
+.tag {
+  background: #28151b !important;
+  border: 1px solid #55242d !important;
+  color: #ff7883 !important;
+}
+
+/* СПИСКИ */
+
+.list > div {
+  border-bottom-color: #382027 !important;
+}
+
+.list .me,
+.pos,
+.neg {
+  color: #ef5965 !important;
+}
+
+/* НИЖНЕЕ МЕНЮ */
+
+#tabs {
+  background: linear-gradient(
+    180deg,
+    #211419,
+    #120e13
+  ) !important;
+
+  border-top: 1px solid #55242d !important;
+}
+
+#tabs button {
+  color: #a99a9e !important;
+}
+
+#tabs button.on {
+  color: #ff6573 !important;
+  background: rgba(190, 45, 60, .12) !important;
+}
+
+/* УВЕДОМЛЕНИЯ */
+
+#toast {
+  background: linear-gradient(135deg, #301820, #171116) !important;
+  border: 1px solid #d94a58 !important;
+  color: #fff !important;
+  box-shadow: 0 5px 22px rgba(0, 0, 0, .4);
+}
+
+/* ПЕРСОНАЖИ */
+
+.game-mascot__speech {
+  background: linear-gradient(145deg, #351820, #1b1117) !important;
+  border-color: #71303b !important;
+}
+
+.game-mascot__speech b {
+  color: #ff6573 !important;
+}
+
+/* АДМИНКА И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ */
+
+button:not(.acct button):not(.language-picker button) {
+  transition: background .2s, border-color .2s, transform .2s;
+}
+
+button:active {
+  opacity: .9;
+}
+
+hr {
+  border-color: #48242b !important;
+}
+
+@media (max-width: 380px) {
+  #view {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
