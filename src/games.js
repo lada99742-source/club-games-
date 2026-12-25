@@ -51,19 +51,214 @@ function pickWeighted(w) {
   return w.length - 1;
 }
 
-// ---------- Слоты ----------
-export function Slots_spin(R, p, b) {
-  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), rows = R.C.slots;
-  if (rows.length < 3) throw new Error('В листе «Слоты» должно быть минимум 3 символа');
-  debit(R, p, acct, bet, 'slots');
-  const r = rnd() * 100; let acc = 0, hit = -1, reels, win = 0, mult = 0;
-  for (let i = 0; i < rows.length; i++) { acc += rows[i].chance; if (r < acc) { hit = i; break; } }
-  if (hit >= 0) { reels = [hit, hit, hit]; mult = rows[hit].mult; win = Math.floor(bet * mult); }
-  else do { reels = [randInt(rows.length), randInt(rows.length), randInt(rows.length)]; } while (reels[0] === reels[1] && reels[1] === reels[2]);
-  credit(R, p, acct, win, 'slots');
-  finishRound(R, p, acct, 'slots', bet, win);
-  return { reels, win, mult };
+
+// ---------- НОВЫЕ СЛОТЫ 5x3 ----------
+
+const SLOT_LINES = [
+  [1, 1, 1, 1, 1],
+  [0, 0, 0, 0, 0],
+  [2, 2, 2, 2, 2],
+  [0, 1, 2, 1, 0],
+  [2, 1, 0, 1, 2],
+  [0, 0, 1, 2, 2],
+  [2, 2, 1, 0, 0],
+  [1, 0, 0, 0, 1],
+  [1, 2, 2, 2, 1],
+  [0, 1, 1, 1, 0]
+];
+
+function slotPick(rows) {
+  const total = rows.reduce((s, x) => s + Math.max(0, num(x.chance)), 0);
+
+  if (total <= 0) return rows[randInt(rows.length)];
+
+  let r = rnd() * total;
+
+  for (const x of rows) {
+    r -= Math.max(0, num(x.chance));
+    if (r < 0) return x;
+  }
+
+  return rows[rows.length - 1];
 }
+
+function slotType(s) {
+  return String(s.type || 'normal').toLowerCase();
+}
+
+function slotSymbolMatch(a, b) {
+  return a.code === b.code || slotType(b) === 'wild';
+}
+
+function slotLineResult(grid, lineIndex, slots, betLine) {
+  const pattern = SLOT_LINES[lineIndex];
+  const indexes = pattern.map((row, col) => grid[row][col]);
+  const symbols = indexes.map(i => slots[i]);
+
+  let base = symbols[0];
+
+  if (slotType(base) === 'scatter') {
+    return null;
+  }
+
+  if (slotType(base) === 'wild') {
+    base = symbols.find(s => slotType(s) !== 'wild' && slotType(s) !== 'scatter') || base;
+  }
+
+  if (slotType(base) === 'scatter') return null;
+
+  let count = 0;
+
+  for (const s of symbols) {
+    if (slotType(s) === 'scatter') break;
+    if (slotSymbolMatch(base, s)) count++;
+    else break;
+  }
+
+  if (count < 3) return null;
+
+  const mult = count >= 5
+    ? num(base.mult5, num(base.mult4, num(base.mult, 0)))
+    : count === 4
+      ? num(base.mult4, num(base.mult, 0))
+      : num(base.mult, 0);
+
+  const amount = Math.floor(betLine * mult);
+
+  if (amount <= 0) return null;
+
+  return {
+    line: lineIndex + 1,
+    symbol: base.code,
+    count,
+    mult,
+    amount,
+    positions: pattern.slice(0, count).map((row, col) => ({
+      row,
+      col
+    }))
+  };
+}
+
+export async function Slots_spin(R, p, b) {
+  const uid = String(p.v.uid);
+  const saved = await sessGet(R.env, uid, 'slots_free');
+
+  const freeMode = !!(saved && saved.remaining > 0);
+
+  const acct = freeMode
+    ? checkAcct(saved.acct)
+    : checkAcct(b.acct);
+
+  const bet = freeMode
+    ? Number(saved.bet)
+    : checkBet(R, b.bet, acct);
+
+  const lines = freeMode
+    ? Math.max(1, Math.min(10, Math.floor(Number(saved.lines) || 1)))
+    : Math.max(1, Math.min(10, Math.floor(Number(b.lines) || 10)));
+
+  const slots = R.C.slots;
+
+  if (slots.length < 3) {
+    throw new Error('В листе «Слоты» должно быть минимум 3 символа');
+  }
+
+  if (!freeMode) {
+    debit(R, p, acct, bet, 'slots');
+  }
+
+  const betLine = bet / lines;
+
+  // Генерация поля: 3 ряда × 5 барабанов.
+  const grid = [];
+
+  for (let row = 0; row < 3; row++) {
+    const current = [];
+
+    for (let col = 0; col < 5; col++) {
+      const symbol = slotPick(slots);
+      current.push(slots.indexOf(symbol));
+    }
+
+    grid.push(current);
+  }
+
+  // Подсчёт выигрышных линий.
+  const wins = [];
+
+  for (let i = 0; i < lines; i++) {
+    const result = slotLineResult(grid, i, slots, betLine);
+    if (result) wins.push(result);
+  }
+
+  let win = wins.reduce((sum, x) => sum + x.amount, 0);
+
+  // Подсчёт Scatter.
+  let scatters = 0;
+
+  grid.forEach(row => {
+    row.forEach(index => {
+      if (slotType(slots[index]) === 'scatter') scatters++;
+    });
+  });
+
+  // 3 Scatter = 8 фриспинов.
+  // 4 Scatter = 10 фриспинов.
+  // 5 и больше Scatter = 15 фриспинов.
+  let awarded = 0;
+
+  if (scatters >= 5) awarded = 15;
+  else if (scatters === 4) awarded = 10;
+  else if (scatters === 3) awarded = 8;
+
+  // Обновление бесплатных вращений.
+  let remaining = 0;
+
+  if (freeMode) {
+    remaining = Math.max(0, Number(saved.remaining) - 1);
+  }
+
+  remaining += awarded;
+
+  if (remaining > 0) {
+    sessSet(R, p, 'slots_free', {
+      acct,
+      bet,
+      lines,
+      remaining
+    });
+  } else {
+    sessDel(R, p, 'slots_free');
+  }
+
+  // Выплата и статистика.
+  credit(R, p, acct, win, 'slots');
+
+  finishRound(
+    R,
+    p,
+    acct,
+    'slots',
+    freeMode ? 0 : bet,
+    win
+  );
+
+  return {
+    grid,
+    wins,
+    win,
+    bet,
+    lines,
+    betLine,
+    mult: bet > 0 ? Math.floor(win / bet * 100) / 100 : 0,
+    freeMode,
+    freeSpins: remaining,
+    awarded,
+    scatters
+  };
+}
+
 // ---------- Колесо ----------
 export function Wheel_spin(R, p, b) {
   const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), rows = R.C.wheel;
