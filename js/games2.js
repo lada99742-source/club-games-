@@ -1,4 +1,30 @@
-/* games2.js — Plinko, Колесо, Скретч-карты */
+
+/* games2.js — Plinko, Колесо, Скретч-карты — RU / UK / EN */
+
+/* ================= ПЕРЕВОДЫ ================= */
+
+function g2t(ru, uk, en) {
+  var lang = localStorage.getItem('lang') || 'ru';
+
+  if (lang === 'uk') return uk;
+  if (lang === 'en') return en;
+
+  return ru;
+}
+
+function g2title(key) {
+  var titles = {
+    plinko: ['Plinko', 'Plinko', 'Plinko'],
+    wheel: ['Колесо', 'Колесо', 'Wheel'],
+    scratch: ['Скретч', 'Скретч', 'Scratch']
+  };
+
+  var lang = localStorage.getItem('lang') || 'ru';
+  var index = lang === 'uk' ? 1 : lang === 'en' ? 2 : 0;
+
+  return titles[key][index];
+}
+
 
 /* ================= PLINKO ================= */
 
@@ -232,14 +258,15 @@ function plAnimBatch(paths) {
 }
 
 
-// Совместимость со старым вызовом plAnim(path).
-// Если где-то остался старый код, он будет использовать новую анимацию.
+// Совместимость со старым вызовом plAnim()
 function plAnim(path) {
   return plAnimBatch([path]);
 }
 
 SCREENS.plinko = {
-  title: 'Plinko',
+  get title() {
+    return g2title('plinko');
+  },
 
   mount: function (el) {
     el.innerHTML =
@@ -251,7 +278,9 @@ SCREENS.plinko = {
 
       '<div class="card" id="plset">' +
 
-        '<div class="muted" style="margin-bottom:6px">Количество шариков</div>' +
+        '<div class="muted" style="margin-bottom:6px">' +
+        g2t('Количество шариков', 'Кількість кульок', 'Number of balls') +
+        '</div>' +
 
         '<div class="seg" id="plcount">' +
 
@@ -263,7 +292,9 @@ SCREENS.plinko = {
 
         '</div>' +
 
-        '<div class="muted" style="margin:12px 0 6px">Ряды</div>' +
+        '<div class="muted" style="margin:12px 0 6px">' +
+        g2t('Ряды', 'Ряди', 'Rows') +
+        '</div>' +
 
         '<div class="seg" id="plrows">' +
 
@@ -275,22 +306,30 @@ SCREENS.plinko = {
 
         '</div>' +
 
-        '<div class="muted" style="margin:12px 0 6px">Риск</div>' +
+        '<div class="muted" style="margin:12px 0 6px">' +
+        g2t('Риск', 'Ризик', 'Risk') +
+        '</div>' +
 
         '<div class="seg" id="plrisk">' +
 
-          [['low', 'Низкий'], ['mid', 'Средний'], ['high', 'Высокий']]
-            .map(function (r) {
-              return '<button data-act="plRisk" data-arg="' + r[0] +
-                '" class="' + (r[0] === PL.risk ? 'on' : '') + '">' +
-                r[1] + '</button>';
-            }).join('') +
+          [
+            ['low', g2t('Низкий', 'Низький', 'Low')],
+            ['mid', g2t('Средний', 'Середній', 'Medium')],
+            ['high', g2t('Высокий', 'Високий', 'High')]
+          ].map(function (r) {
+            return '<button data-act="plRisk" data-arg="' + r[0] +
+              '" class="' + (r[0] === PL.risk ? 'on' : '') + '">' +
+              r[1] + '</button>';
+          }).join('') +
 
         '</div>' +
 
         '<div class="muted" id="pltotal" style="margin-top:12px">' +
-          'Ставка за шарик: ' + fmt(S.bet) +
-          ' · Всего: ' + fmt(S.bet * PL.count) +
+          g2t('Ставка за шарик: ', 'Ставка за кульку: ', 'Bet per ball: ') +
+          fmt(S.bet) +
+          ' · ' +
+          g2t('Всего: ', 'Усього: ', 'Total: ') +
+          fmt(S.bet * PL.count) +
         '</div>' +
 
       '</div>' +
@@ -298,7 +337,7 @@ SCREENS.plinko = {
       betBox() +
 
       '<button class="btn" id="pldrop" data-act="plDrop">' +
-        'Бросить 1 шарик' +
+        plDropLabel(PL.count) +
       '</button>';
 
     plDraw(null);
@@ -313,11 +352,26 @@ SCREENS.plinko = {
 
     if (total) {
       total.textContent =
-        'Ставка за шарик: ' + fmt(S.bet) +
-        ' · Всего: ' + fmt(S.bet * PL.count);
+        g2t('Ставка за шарик: ', 'Ставка за кульку: ', 'Bet per ball: ') +
+        fmt(S.bet) +
+        ' · ' +
+        g2t('Всего: ', 'Усього: ', 'Total: ') +
+        fmt(S.bet * PL.count);
     }
   }
 };
+
+function plDropLabel(count) {
+  if (count === 1) {
+    return g2t('Бросить 1 шарик', 'Кинути 1 кульку', 'Drop 1 ball');
+  }
+
+  return g2t(
+    'Бросить ' + count + ' шариков',
+    'Кинути ' + count + ' кульок',
+    'Drop ' + count + ' balls'
+  );
+}
 
 // Количество шариков
 ACTS.plCount = function (n, btn) {
@@ -330,9 +384,7 @@ ACTS.plCount = function (n, btn) {
   var drop = $('#pldrop');
 
   if (drop) {
-    drop.textContent = 'Бросить ' + PL.count +
-      (PL.count === 1 ? ' шарик' :
-      PL.count < 5 ? ' шарика' : ' шариков');
+    drop.textContent = plDropLabel(PL.count);
   }
 
   SCREENS.plinko.refresh();
@@ -406,7 +458,11 @@ ACTS.plDrop = function () {
           totalWin += Number(j.win) || 0;
 
         } catch (e) {
-          errorMessage = e.message || 'Ошибка сервера';
+          errorMessage = e.message || g2t(
+            'Ошибка сервера',
+            'Помилка сервера',
+            'Server error'
+          );
           break;
         }
       }
@@ -414,7 +470,11 @@ ACTS.plDrop = function () {
       if (CUR !== me) return;
 
       if (!results.length) {
-        throw new Error(errorMessage || 'Не удалось запустить шарики');
+        throw new Error(errorMessage || g2t(
+          'Не удалось запустить шарики',
+          'Не вдалося запустити кульки',
+          'Could not launch the balls'
+        ));
       }
 
       // Анимация всей серии
@@ -439,8 +499,11 @@ ACTS.plDrop = function () {
         return '<div style="display:flex;justify-content:space-between;' +
           'gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
 
-          '<span>Шарик ' + (index + 1) +
-          ' · x' + r.mult + '</span>' +
+          '<span>' +
+          g2t('Шарик ', 'Кулька ', 'Ball ') +
+          (index + 1) +
+          ' · x' + r.mult +
+          '</span>' +
 
           '<b class="' + cls + '">' +
           (profit > 0 ? '+' : '') + fmt(profit) +
@@ -453,21 +516,30 @@ ACTS.plDrop = function () {
         '<div class="card" style="margin-top:10px">' +
 
           '<div class="muted" style="margin-bottom:8px">' +
-            'Результаты шариков: ' +
-            results.length + ' из ' + count +
+            g2t(
+              'Результаты шариков: ',
+              'Результати кульок: ',
+              'Ball results: '
+            ) +
+            results.length + ' ' +
+            g2t('из', 'з', 'of') + ' ' + count +
           '</div>' +
 
           details +
 
           '<div style="display:flex;justify-content:space-between;' +
             'margin-top:12px;gap:8px">' +
-            '<span class="muted">Общая ставка</span>' +
+            '<span class="muted">' +
+            g2t('Общая ставка', 'Загальна ставка', 'Total bet') +
+            '</span>' +
             '<b>' + fmt(totalBet) + '</b>' +
           '</div>' +
 
           '<div style="display:flex;justify-content:space-between;' +
             'margin-top:7px;gap:8px">' +
-            '<span class="muted">Общий выигрыш</span>' +
+            '<span class="muted">' +
+            g2t('Общий выигрыш', 'Загальний виграш', 'Total winnings') +
+            '</span>' +
             '<b>' + fmt(totalWin) + '</b>' +
           '</div>' +
 
@@ -477,7 +549,7 @@ ACTS.plDrop = function () {
         setBanner(
           '#res',
           'win',
-          'Итог серии: выигрыш',
+          g2t('Итог серии: выигрыш', 'Підсумок серії: виграш', 'Series result: win'),
           '+' + fmt(net)
         );
 
@@ -487,7 +559,7 @@ ACTS.plDrop = function () {
         setBanner(
           '#res',
           'push',
-          'Итог серии: возврат',
+          g2t('Итог серии: возврат', 'Підсумок серії: повернення', 'Series result: refund'),
           fmt(totalWin)
         );
 
@@ -495,7 +567,7 @@ ACTS.plDrop = function () {
         setBanner(
           '#res',
           'lose',
-          'Итог серии: проигрыш',
+          g2t('Итог серии: проигрыш', 'Підсумок серії: програш', 'Series result: loss'),
           '−' + fmt(Math.abs(net))
         );
 
@@ -506,8 +578,10 @@ ACTS.plDrop = function () {
 
       if (errorMessage) {
         toast(
-          'Завершено ' + results.length +
-          ' из ' + count + '. ' + errorMessage
+          g2t('Завершено ', 'Завершено ', 'Completed ') +
+          results.length +
+          g2t(' из ', ' з ', ' of ') +
+          count + '. ' + errorMessage
         );
       }
 
@@ -527,14 +601,20 @@ ACTS.plDrop = function () {
 
 
 /* ================= КОЛЕСО ================= */
+
 var WH = { rot: 0 };
 
 function wheelSVG() {
-  var n = S.wheel.length, r = 140;
-  var out = '<svg id="wheel" viewBox="-150 -150 300 300" role="img" aria-label="Колесо фортуны">';
+  var n = S.wheel.length;
+  var r = 140;
+
+  var out = '<svg id="wheel" viewBox="-150 -150 300 300" role="img" aria-label="' +
+    g2t('Колесо фортуны', 'Колесо фортуни', 'Wheel of Fortune') +
+    '">';
 
   function pt(a, rad) {
     var t = a * Math.PI / 180;
+
     return [
       (rad * Math.sin(t)).toFixed(2),
       (-rad * Math.cos(t)).toFixed(2)
@@ -567,7 +647,9 @@ function wheelSVG() {
 }
 
 SCREENS.wheel = {
-  title: 'Колесо',
+  get title() {
+    return g2title('wheel');
+  },
 
   mount: function (el) {
     WH.rot = 0;
@@ -578,13 +660,17 @@ SCREENS.wheel = {
       wheelSVG() + '</div>' +
 
       '<div id="res"></div>' + betBox() +
-      '<button class="btn" id="whgo" data-act="whSpin">Крутить</button>';
+
+      '<button class="btn" id="whgo" data-act="whSpin">' +
+      g2t('Крутить', 'Крутити', 'Spin') +
+      '</button>';
   }
 };
 
 ACTS.whSpin = function () {
   once(async function () {
-    var bet = getBet(), me = SCREENS.wheel;
+    var bet = getBet();
+    var me = SCREENS.wheel;
 
     lockBet(true);
     $('#whgo').disabled = true;
@@ -615,15 +701,38 @@ ACTS.whSpin = function () {
     if (CUR !== me) return;
 
     if (j.win > bet) {
-      setBanner('#res', 'win', 'Выигрыш x' + j.mult, '+' + fmt(j.win));
+      setBanner(
+        '#res',
+        'win',
+        g2t('Выигрыш x', 'Виграш x', 'Win x') + j.mult,
+        '+' + fmt(j.win)
+      );
       gameReact('wheel', 'win');
+
     } else if (j.win === bet) {
-      setBanner('#res', 'push', 'Возврат ставки', fmt(j.win));
+      setBanner(
+        '#res',
+        'push',
+        g2t('Возврат ставки', 'Повернення ставки', 'Bet returned'),
+        fmt(j.win)
+      );
+
     } else if (j.win > 0) {
-      setBanner('#res', 'lose', 'Множитель x' + j.mult, '−' + fmt(bet - j.win));
+      setBanner(
+        '#res',
+        'lose',
+        g2t('Множитель x', 'Множник x', 'Multiplier x') + j.mult,
+        '−' + fmt(bet - j.win)
+      );
       gameReact('wheel', 'lose');
+
     } else {
-      setBanner('#res', 'lose', 'Не повезло', '−' + fmt(bet));
+      setBanner(
+        '#res',
+        'lose',
+        g2t('Не повезло', 'Не пощастило', 'No luck'),
+        '−' + fmt(bet)
+      );
       gameReact('wheel', 'lose');
     }
 
@@ -634,6 +743,7 @@ ACTS.whSpin = function () {
 
 
 /* ================= СКРЕТЧ ================= */
+
 var SC = {
   cells: [],
   mult: 0,
@@ -654,7 +764,10 @@ function scRender() {
     return '<button class="sc ' +
       (shown ? (hit ? 'hit' : 'show') : 'cover') +
       '" data-act="scOpen" data-arg="' + i +
-      '" aria-label="' + (shown ? 'Приз x' + v : 'Закрытая клетка') +
+      '" aria-label="' +
+      (shown
+        ? g2t('Приз x', 'Приз x', 'Prize x') + v
+        : g2t('Закрытая клетка', 'Закрита клітинка', 'Covered cell')) +
       '"' + (shown ? ' disabled' : '') + '>' +
       (shown ? 'x' + v : '·') +
       '</button>';
@@ -672,39 +785,72 @@ function scCheckDone() {
     lockBet(false);
 
     if (SC.win > SC.bet) {
-      setBanner('#res', 'win', 'Три x' + SC.mult, '+' + fmt(SC.win));
+      setBanner(
+        '#res',
+        'win',
+        g2t('Три x', 'Три x', 'Three x') + SC.mult,
+        '+' + fmt(SC.win)
+      );
       gameReact('scratch', 'win');
+
     } else if (SC.win === SC.bet) {
-      setBanner('#res', 'push', 'Возврат ставки', fmt(SC.win));
+      setBanner(
+        '#res',
+        'push',
+        g2t('Возврат ставки', 'Повернення ставки', 'Bet returned'),
+        fmt(SC.win)
+      );
+
     } else {
-      setBanner('#res', 'lose', 'Нет трёх одинаковых', '−' + fmt(SC.bet));
+      setBanner(
+        '#res',
+        'lose',
+        g2t('Нет трёх одинаковых', 'Немає трьох однакових', 'No three matching symbols'),
+        '−' + fmt(SC.bet)
+      );
       gameReact('scratch', 'lose');
     }
   }
 }
 
 SCREENS.scratch = {
-  title: 'Скретч',
+  get title() {
+    return g2title('scratch');
+  },
 
   mount: function (el) {
     SC.active = false;
 
     el.innerHTML =
       gameMascotHTML('scratch') +
-      '<div class="card muted">Купите карту и сотрите все клетки. Три одинаковых приза дают выигрыш с этим множителем.</div>' +
+
+      '<div class="card muted">' +
+      g2t(
+        'Купите карту и сотрите все клетки. Три одинаковых приза дают выигрыш с этим множителем.',
+        'Купіть картку та зітріть усі клітинки. Три однакові призи дають виграш із цим множником.',
+        'Buy a card and scratch all the cells. Three matching prizes win the displayed multiplier.'
+      ) +
+      '</div>' +
 
       '<div class="sgrid" id="sgrid"></div>' +
       '<div id="res"></div>' +
 
-      '<button class="btn ghost" id="scall" data-act="scAll" style="display:none">Стереть всё</button>' +
+      '<button class="btn ghost" id="scall" data-act="scAll" style="display:none">' +
+      g2t('Стереть всё', 'Стерти все', 'Scratch all') +
+      '</button>' +
 
       '<div id="scbet">' + betBox() + '</div>' +
-      '<button class="btn" id="scgo" data-act="scBuy">Купить карту</button>';
+
+      '<button class="btn" id="scgo" data-act="scBuy">' +
+      g2t('Купить карту', 'Купити картку', 'Buy card') +
+      '</button>';
 
     SC.cells = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+
     SC.shown = SC.cells.map(function () {
       return true;
     });
+
     SC.mult = 0;
 
     var g = $('#sgrid');
