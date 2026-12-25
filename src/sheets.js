@@ -38,19 +38,47 @@ const q = (name, rng) => "'" + name + "'!" + rng;
 
 // Возвращает массив «наборов строк» по списку диапазонов
 export async function sheetValues(env, ranges) {
-  const qs = ranges.map((r) => 'ranges=' + encodeURIComponent(r)).join('&');
-  const j = await gfetch(env, '/values:batchGet?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&' + qs);
-  return (j.valueRanges || []).map((v) => v.values || []);
+  if (!Array.isArray(ranges)) {
+    throw new Error('Ошибка: список диапазонов Google Sheets не является массивом');
+  }
+
+  const qs = ranges
+    .map((r) => 'ranges=' + encodeURIComponent(r))
+    .join('&');
+
+  const j = await gfetch(
+    env,
+    '/values:batchGet?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&' + qs
+  );
+
+  const valueRanges = Array.isArray(j.valueRanges) ? j.valueRanges : [];
+
+  return ranges.map((r, i) => {
+    const item = valueRanges[i];
+    return item && Array.isArray(item.values) ? item.values : [];
+  });
+}
 }
 export const sheetWrite = (env, range, values, mode) =>
   gfetch(env, '/values/' + encodeURIComponent(range) + '?valueInputOption=' + (mode || 'RAW'), { method: 'PUT', body: JSON.stringify({ range, majorDimension: 'ROWS', values }) });
 export const sheetAppend = (env, range, values) =>
   gfetch(env, '/values/' + encodeURIComponent(range) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', body: JSON.stringify({ values }) });
-export const sheetTitles = async (env) => (await gfetch(env, '?fields=sheets.properties.title')).sheets.map((s) => s.properties.title);
+export const sheetTitles = async (env) => {
+  const j = await gfetch(env, '?fields=sheets.properties.title');
 
+  return Array.isArray(j.sheets)
+    ? j.sheets.map((s) => s.properties.title)
+    : [];
+};
 // ---------- настройки из таблицы ----------
 const pad = (r, n) => { const o = []; for (let i = 0; i < n; i++) o.push(r[i] === undefined ? '' : r[i]); return o; };
-const rowsOf = (vals, n) => vals.map((r, i) => ({ r: pad(r, n), row: i + 2 })).filter((x) => String(x.r[0]) !== '');
+const rowsOf = (vals, n) => {
+  if (!Array.isArray(vals)) vals = [];
+
+  return vals
+    .map((r, i) => ({ r: pad(r, n), row: i + 2 }))
+    .filter((x) => String(x.r[0]) !== '');
+};
 const yes = (v) => String(v).toLowerCase() === 'да';
 
 const CONFIG_SHEETS = [
