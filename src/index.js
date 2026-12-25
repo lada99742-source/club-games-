@@ -20,6 +20,7 @@ const ROUTES = {
   init: S.api_init, demoRefill: S.api_demoRefill, history: S.api_history, top: S.api_top, tours: S.api_tours,
   shopList: S.api_shopList, shopBuy: S.api_shopBuy, achList: S.api_achList, topupRequest: S.api_topupRequest,
   slots_spin: G.Slots_spin, wheel_spin: G.Wheel_spin, scratch_buy: G.Scratch_buy,
+  slots_buy: G.Slots_buy,
   plinko_table: G.Plinko_table, plinko_drop: G.Plinko_drop,
   rocket_start: G.Rocket_start, rocket_poll: G.Rocket_poll, rocket_cashout: G.Rocket_cashout,
   bj_start: G.Bj_start, bj_hit: G.Bj_hit, bj_stand: G.Bj_stand, bj_double: G.Bj_double, bj_state: G.Bj_state, bj_split: G.Bj_split,
