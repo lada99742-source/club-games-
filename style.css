@@ -878,3 +878,116 @@ hr {
     padding-right: 12px;
   }
 }
+
+/* ===== CHIPALINO SLOTS — 5 БАРАБАНОВ В ОДИН РЯД ===== */
+
+.slot-machine {
+  width: 100%;
+  padding: 8px !important;
+  overflow: hidden;
+}
+
+.slot-reels {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+  width: 100%;
+}
+
+.slot-reel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 2px !important;
+  border-radius: 9px !important;
+  overflow: hidden;
+}
+
+.slot-reel .cell {
+  width: 100%;
+  height: clamp(43px, 13vw, 62px) !important;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.slot-reel .cell img,
+.slot-reel .cell svg {
+  display: block;
+  width: 85% !important;
+  height: 85% !important;
+  max-width: 48px;
+  max-height: 48px;
+  object-fit: contain;
+}
+
+.slot-reel .cell.slot-win {
+  background: rgba(239, 89, 101, .22);
+  outline: 2px solid #ef5965;
+  outline-offset: -2px;
+  border-radius: 7px;
+}
+
+.slot-lines {
+  width: 100%;
+}
+
+#slotlines {
+  display: grid !important;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px !important;
+}
+
+#slotlines button {
+  min-width: 0;
+  height: 32px !important;
+  padding: 0 !important;
+  font-size: 12px !important;
+}
+
+.slot-pack {
+  display: flex !important;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 14px;
+}
+
+@media (max-width: 380px) {
+  .slot-machine {
+    padding: 6px !important;
+  }
+
+  .slot-reels {
+    gap: 3px !important;
+  }
+
+  .slot-reel {
+    padding: 2px 1px !important;
+  }
+
+  .slot-reel .cell {
+    height: 43px !important;
+  }
+
+  .slot-reel .cell img,
+  .slot-reel .cell svg {
+    width: 90% !important;
+    height: 90% !important;
+  }
+
+  #view {
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-bottom: 100px;
+  }
+}
+
+/* Прокрутка содержимого игры */
+#view {
+  overflow-x: hidden;
+  overflow-y: auto;
+  min-width: 0;
+}
