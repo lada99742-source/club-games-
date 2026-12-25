@@ -6,26 +6,77 @@ import { Rocket_poll } from './games.js';
 import { notifyAdmins, tgSend } from './tg.js';
 import { sheetValues, sheetWrite } from './sheets.js';
 
+
 export async function api_init(R, p) {
-  const s = R.C.settings, uid = String(p.v.uid);
-  const rocket = (await Rocket_poll(R, p)).state === 'flying'; // заодно закрывает давно взорвавшийся раунд
-  const act = async (g) => !!(await R.env.DB.prepare('SELECT 1 x FROM sessions WHERE key=?').bind(uid + ':' + g).first());
+  const C = R.C || {};
+  const s = C.settings || {};
+  const uid = String(p.v.uid);
+
+  // Проверяем, что игровые настройки действительно являются массивами
+  const slots = Array.isArray(C.slots) ? C.slots : [];
+  const wheel = Array.isArray(C.wheel) ? C.wheel : [];
+  const scratch = Array.isArray(C.scratch) ? C.scratch : [];
+  const contacts = Array.isArray(C.contacts) ? C.contacts : [];
+
+  const rocket = (await Rocket_poll(R, p)).state === 'flying';
+
+  const act = async (g) => !!(
+    await R.env.DB.prepare('SELECT 1 x FROM sessions WHERE key=?')
+      .bind(uid + ':' + g)
+      .first()
+  );
+
   return {
-    me: { uid, name: p.v.name, username: p.v.username, admin: isAdmin(R.env, uid) },
-    cfg: {
-      app_name: s.app_name, disclaimer: s.disclaimer, topup_text: s.topup_text,
-      bet_min: num(s.bet_min, 10), bet_max: num(s.bet_max, 5000), demo_bet_max: num(s.demo_bet_max, 50000),
-      demo_refill_amount: num(s.demo_refill_amount, 10000), demo_refill_below: num(s.demo_refill_below, 100),
-      bj_pay: num(s.bj_pay, 1.3), rocket_speed: num(s.rocket_speed, 0.15), rocket_max: num(s.rocket_max, 1000)
+    me: {
+      uid,
+      name: p.v.name,
+      username: p.v.username,
+      admin: isAdmin(R.env, uid)
     },
-    images: R.C.images,
-    contacts: R.C.contacts,
-    slots: R.C.slots.map((r) => ({ name: r.name, img: r.img, mult: r.mult, code: r.code })),
-    wheel: R.C.wheel.map((r) => ({ label: r.label, mult: r.mult, color: r.color })),
-    scratch: R.C.scratch.map((r) => r.mult),
-    active: { blackjack: await act('blackjack'), mines: await act('mines'), rocket }
+
+    cfg: {
+      app_name: s.app_name,
+      disclaimer: s.disclaimer,
+      topup_text: s.topup_text,
+      bet_min: num(s.bet_min, 10),
+      bet_max: num(s.bet_max, 5000),
+      demo_bet_max: num(s.demo_bet_max, 50000),
+      demo_refill_amount: num(s.demo_refill_amount, 10000),
+      demo_refill_below: num(s.demo_refill_below, 100),
+      bj_pay: num(s.bj_pay, 1.3),
+      rocket_speed: num(s.rocket_speed, 0.15),
+      rocket_max: num(s.rocket_max, 1000)
+    },
+
+    images: C.images || {},
+    contacts,
+
+    slots: slots.map((r) => ({
+      name: r.name || '',
+      img: r.img || '',
+      mult: num(r.mult),
+      code: r.code || '',
+      mult4: num(r.mult4),
+      mult5: num(r.mult5),
+      type: r.type || 'normal'
+    })),
+
+    wheel: wheel.map((r) => ({
+      label: r.label || '',
+      mult: num(r.mult),
+      color: r.color || ''
+    })),
+
+    scratch: scratch.map((r) => num(r.mult)),
+
+    active: {
+      blackjack: await act('blackjack'),
+      mines: await act('mines'),
+      rocket
+    }
   };
 }
+
 export function api_demoRefill(R, p) {
   const s = R.C.settings, below = num(s.demo_refill_below, 100), amount = num(s.demo_refill_amount, 10000), perDay = num(s.demo_refill_per_day, 3);
   if (bal(p, 'demo') >= below) throw new Error('Пополнить демо можно, когда фишек меньше ' + below);
