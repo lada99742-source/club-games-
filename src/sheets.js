@@ -39,24 +39,27 @@ const q = (name, rng) => "'" + name + "'!" + rng;
 // Возвращает массив «наборов строк» по списку диапазонов
 export async function sheetValues(env, ranges) {
   if (!Array.isArray(ranges)) {
-    throw new Error('Ошибка: список диапазонов Google Sheets не является массивом');
+    throw new Error('Некорректный список диапазонов Google Sheets');
   }
 
-  const qs = ranges
-    .map((r) => 'ranges=' + encodeURIComponent(r))
-    .join('&');
+  const qs = ranges.map(function (range) {
+    return 'ranges=' + encodeURIComponent(range);
+  }).join('&');
 
-  const j = await gfetch(
+  const result = await gfetch(
     env,
     '/values:batchGet?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&' + qs
   );
 
-  const valueRanges = Array.isArray(j.valueRanges) ? j.valueRanges : [];
+  const valueRanges = result.valueRanges || [];
+  const output = [];
 
-  return ranges.map((r, i) => {
+  for (let i = 0; i < ranges.length; i++) {
     const item = valueRanges[i];
-    return item && Array.isArray(item.values) ? item.values : [];
-  });
+    output.push(item && Array.isArray(item.values) ? item.values : []);
+  }
+
+  return output;
 }
 
 export const sheetWrite = (env, range, values, mode) =>
