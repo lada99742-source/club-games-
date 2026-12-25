@@ -26,14 +26,223 @@ function g1title(key) {
   return titles[key][index];
 }
 
-/* ================= СЛОТЫ ================= */
 
-function slotSet(i, a, b, c) {
-  var cells = $$('#r' + i + ' .cell');
-  var n = S.slots;
+/* ================= СЛОТЫ 5x3 ================= */
 
-  [a, b, c].forEach(function (idx, k) {
-    cells[k].innerHTML = symHTML(n[idx]);
+var SLOT_UI = {
+  lines: 10,
+  busy: false,
+  freeSpins: 0
+};
+
+function slotCellHTML(index) {
+  var s = S.slots[index];
+  return s ? symHTML(s) : '';
+}
+
+function slotRenderGrid(grid, wins) {
+  var winPositions = {};
+
+  (wins || []).forEach(function (win) {
+    (win.positions || []).forEach(function (pos) {
+      winPositions[pos.row + ':' + pos.col] = true;
+    });
+  });
+
+  for (var col = 0; col < 5; col++) {
+    var reel = $('#sr' + col);
+    if (!reel) continue;
+
+    for (var row = 0; row < 3; row++) {
+      var cell = reel.children[row];
+      if (!cell) continue;
+
+      var index = grid[row][col];
+
+      cell.innerHTML = slotCellHTML(index);
+      cell.classList.toggle(
+        'slot-win',
+        !!winPositions[row + ':' + col]
+      );
+    }
+  }
+}
+
+function slotRandomGrid() {
+  var grid = [];
+
+  for (var row = 0; row < 3; row++) {
+    var line = [];
+
+    for (var col = 0; col < 5; col++) {
+      line.push(rnd(S.slots.length));
+    }
+
+    grid.push(line);
+  }
+
+  return grid;
+}
+
+function slotAnimateColumn(col) {
+  var reel = $('#sr' + col);
+  if (!reel) return;
+
+  for (var row = 0; row < 3; row++) {
+    reel.children[row].innerHTML = slotCellHTML(
+      rnd(S.slots.length)
+    );
+    reel.children[row].classList.remove('slot-win');
+  }
+}
+
+function slotUpdateInfo(data) {
+  var info = $('#slotinfo');
+  if (!info) return;
+
+  var count = data && data.freeSpins !== undefined
+    ? data.freeSpins
+    : SLOT_UI.freeSpins;
+
+  SLOT_UI.freeSpins = count;
+
+  info.innerHTML =
+    '<div class="row" style="justify-content:space-between">' +
+      '<span>' +
+        g1t('Активные линии', 'Активні лінії', 'Active lines') +
+      '</span>' +
+      '<b>' + SLOT_UI.lines + '/10</b>' +
+    '</div>' +
+    '<div class="row" style="justify-content:space-between;margin-top:7px">' +
+      '<span>Free Spins</span>' +
+      '<b style="color:#e6c46b">' + count + '</b>' +
+    '</div>';
+}
+
+function slotSetLines(n) {
+  SLOT_UI.lines = Math.max(1, Math.min(10, Number(n) || 10));
+
+  $$('#slotlines button').forEach(function (b) {
+    b.classList.toggle(
+      'on',
+      Number(b.dataset.arg) === SLOT_UI.lines
+    );
+  });
+
+  slotUpdateInfo();
+}
+
+function slotMount(el) {
+  var n = S.slots.length;
+
+  var reels = '';
+
+  for (var col = 0; col < 5; col++) {
+    reels +=
+      '<div class="reel slot-reel" id="sr' + col + '">' +
+        '<div class="cell"></div>' +
+        '<div class="cell"></div>' +
+        '<div class="cell"></div>' +
+      '</div>';
+  }
+
+  var lines = '';
+
+  for (var i = 1; i <= 10; i++) {
+    lines +=
+      '<button class="' + (i === SLOT_UI.lines ? 'on' : '') +
+      '" data-act="slotLines" data-arg="' + i + '">' +
+      i +
+      '</button>';
+  }
+
+  var packs = [
+    ['bronze', 'Bronze', 100],
+    ['silver', 'Silver', 250],
+    ['gold', 'Gold', 400],
+    ['platinum', 'Platinum', 700],
+    ['diamond', 'Diamond', 1000]
+  ];
+
+  el.innerHTML =
+    gameMascotHTML('slots') +
+
+    '<div class="machine slot-machine">' +
+      '<div class="reels slot-reels">' + reels + '</div>' +
+    '</div>' +
+
+    '<div id="res"></div>' +
+
+    '<div class="card">' +
+      '<b>' +
+        g1t('Количество линий', 'Кількість ліній', 'Number of paylines') +
+      '</b>' +
+      '<div class="seg" id="slotlines" style="margin-top:10px">' +
+        lines +
+      '</div>' +
+      '<div id="slotinfo" style="margin-top:12px"></div>' +
+    '</div>' +
+
+    betBox() +
+
+    '<button class="btn" id="spin" data-act="spin">' +
+      g1t('Крутить', 'Крутити', 'Spin') +
+    '</button>' +
+
+    '<div class="card">' +
+      '<div style="font-weight:800;margin-bottom:10px">' +
+        '🎁 Free Spins' +
+      '</div>' +
+
+      '<div class="muted" style="margin-bottom:12px">' +
+        g1t(
+          'Выберите пакет. Каждый пакет содержит 10 бесплатных вращений.',
+          'Оберіть пакет. Кожен пакет містить 10 безкоштовних обертань.',
+          'Choose a pack. Every pack contains 10 free spins.'
+        ) +
+      '</div>' +
+
+      packs.map(function (p) {
+        return '<button class="btn ghost slot-pack" ' +
+          'data-act="slotBuy" data-arg="' + p[0] + '" ' +
+          'style="margin-bottom:8px">' +
+          '<span>' + p[1] + '</span>' +
+          '<span>' + fmt(p[2]) + '</span>' +
+          '</button>';
+      }).join('') +
+    '</div>' +
+
+    '<div class="card">' +
+      '<div class="muted" style="margin-bottom:8px">' +
+        g1t(
+          'Выплаты за 3, 4 и 5 одинаковых символов',
+          'Виплати за 3, 4 та 5 однакових символів',
+          'Payouts for 3, 4 and 5 matching symbols'
+        ) +
+      '</div>' +
+      '<div class="pay">' +
+        S.slots.map(function (s) {
+          return '<div>' +
+            symHTML(s) +
+            '<span>x' + s.mult + '</span>' +
+          '</div>';
+        }).join('') +
+      '</div>' +
+    '</div>';
+
+  var initial = slotRandomGrid();
+  slotRenderGrid(initial, []);
+  slotUpdateInfo();
+
+  // Восстанавливаем количество Free Spins для выбранного счёта.
+  // Сервер хранит их отдельно для main и demo.
+  api('slots_state', { acct: S.acct }).then(function (v) {
+    if (CUR !== SCREENS.slots || !v) return;
+    SLOT_UI.freeSpins = Number(v.freeSpins) || 0;
+    slotUpdateInfo(v);
+  }).catch(function () {
+    // Если маршрут состояния ещё не подключён,
+    // счётчик обновится после следующего вращения.
   });
 }
 
@@ -42,51 +251,116 @@ SCREENS.slots = {
     return g1title('slots');
   },
 
-  mount: function (el) {
-    var n = S.slots.length;
-
-    el.innerHTML =
-      gameMascotHTML('slots') +
-      '<div class="machine"><div class="reels">' +
-      [0, 1, 2].map(function (i) {
-        return '<div class="reel" id="r' + i + '"><div class="cell"></div><div class="cell"></div><div class="cell"></div></div>';
-      }).join('') +
-      '</div><div class="payline"></div></div><div id="res"></div>' + betBox() +
-      '<button class="btn" id="spin" data-act="spin">' +
-      g1t('Крутить', 'Крутити', 'Spin') +
-      '</button>' +
-      '<div class="card"><div class="muted" style="margin-bottom:8px">' +
-      g1t(
-        'Выплаты за три одинаковых символа',
-        'Виплати за три однакові символи',
-        'Payouts for three matching symbols'
-      ) +
-      '</div><div class="pay">' +
-      S.slots.map(function (s) {
-        return '<div>' + symHTML(s) + '<span>x' + s.mult + '</span></div>';
-      }).join('') + '</div></div>';
-
-    for (var i = 0; i < 3; i++) {
-      slotSet(i, rnd(n), rnd(n), rnd(n));
-    }
-  }
+  mount: slotMount
 };
 
-ACTS.spin = function () {
+
+// Выбор количества активных линий.
+ACTS.slotLines = function (n) {
+  if (SLOT_UI.busy) return;
+  slotSetLines(n);
+};
+
+
+// Покупка пакета Free Spins.
+ACTS.slotBuy = function (packId) {
+  if (SLOT_UI.busy) return;
+
+  var packs = {
+    bronze: { name: 'Bronze', price: 100 },
+    silver: { name: 'Silver', price: 250 },
+    gold: { name: 'Gold', price: 400 },
+    platinum: { name: 'Platinum', price: 700 },
+    diamond: { name: 'Diamond', price: 1000 }
+  };
+
+  var pack = packs[String(packId)];
+
+  if (!pack) {
+    toast(g1t('Неизвестный пакет', 'Невідомий пакет', 'Unknown pack'));
+    return;
+  }
+
+  var bet = getBet();
+
+  var message = g1t(
+    'Купить 10 Free Spins за ',
+    'Купити 10 Free Spins за ',
+    'Buy 10 Free Spins for '
+  ) + fmt(pack.price) + '?';
+
+  if (!confirm(message)) return;
+
   once(async function () {
-    var n = S.slots.length;
+    SLOT_UI.busy = true;
+
+    $$('#slotlines button').forEach(function (b) {
+      b.disabled = true;
+    });
+
+    try {
+      var result = await api('slots_buy', {
+        acct: S.acct,
+        pack: packId,
+        bet: bet,
+        lines: SLOT_UI.lines
+      });
+
+      SLOT_UI.freeSpins = Number(result.remaining) || 0;
+      slotUpdateInfo(result);
+
+      setBanner(
+        '#res',
+        'win',
+        g1t(
+          'Пакет успешно куплен!',
+          'Пакет успішно придбано!',
+          'Pack purchased!'
+        ),
+        '+10 Free Spins'
+      );
+
+      if (typeof refresh === 'function') {
+        refresh();
+      }
+
+    } finally {
+      SLOT_UI.busy = false;
+
+      $$('#slotlines button').forEach(function (b) {
+        b.disabled = false;
+      });
+    }
+  });
+};
+
+
+// Вращение 5 барабанов.
+ACTS.spin = function () {
+  if (SLOT_UI.busy) return;
+
+  once(async function () {
+    SLOT_UI.busy = true;
+
     var bet = getBet();
     var me = SCREENS.slots;
 
     lockBet(true);
-    $('#spin').disabled = true;
+
+    var spinButton = $('#spin');
+    if (spinButton) spinButton.disabled = true;
+
     setBanner('#res');
 
-    var timers = [0, 1, 2].map(function (i) {
-      return setInterval(function () {
-        slotSet(i, rnd(n), rnd(n), rnd(n));
-      }, 80);
-    });
+    var timers = [];
+
+    for (var col = 0; col < 5; col++) {
+      (function (index) {
+        timers[index] = setInterval(function () {
+          slotAnimateColumn(index);
+        }, 80);
+      })(col);
+    }
 
     var t0 = Date.now();
     var j;
@@ -94,59 +368,90 @@ ACTS.spin = function () {
     try {
       j = await api('slots_spin', {
         acct: S.acct,
-        bet: bet
+        bet: bet,
+        lines: SLOT_UI.lines
       });
+
     } catch (e) {
       timers.forEach(clearInterval);
       lockBet(false);
-      $('#spin').disabled = false;
+      SLOT_UI.busy = false;
+
+      if (spinButton) spinButton.disabled = false;
+
       throw e;
     }
 
     await sleep(Math.max(0, 900 - (Date.now() - t0)));
 
-    for (var i = 0; i < 3; i++) {
-      await sleep(reduced() ? 0 : 450);
-      clearInterval(timers[i]);
+    for (var col = 0; col < 5; col++) {
+      await sleep(reduced() ? 0 : 300);
+
+      clearInterval(timers[col]);
 
       if (CUR !== me) {
         timers.forEach(clearInterval);
+        SLOT_UI.busy = false;
+        lockBet(false);
         return;
       }
 
-      slotSet(i, rnd(n), j.reels[i], rnd(n));
+      // Останавливаем каждый барабан на серверном результате.
+      for (var row = 0; row < 3; row++) {
+        var cell = $('#sr' + col).children[row];
+
+        if (cell) {
+          cell.innerHTML = slotCellHTML(j.grid[row][col]);
+        }
+      }
     }
 
-    if (j.win > bet) {
+    timers.forEach(clearInterval);
+
+    slotRenderGrid(j.grid, j.wins || []);
+    slotUpdateInfo(j);
+
+    if (j.win > 0) {
       setBanner(
         '#res',
         'win',
         g1t('Выигрыш x', 'Виграш x', 'Win x') + j.mult,
         '+' + fmt(j.win)
       );
+
       gameReact('slots', 'win');
-    } else if (j.win === bet) {
-      setBanner(
-        '#res',
-        'push',
-        g1t('Возврат ставки', 'Повернення ставки', 'Bet returned'),
-        fmt(j.win)
-      );
+
     } else {
       setBanner(
         '#res',
         'lose',
-        g1t('Не повезло', 'Не пощастило', 'No luck'),
-        '−' + fmt(bet)
+        g1t('Нет выигрышной комбинации', 'Немає виграшної комбінації', 'No winning combination'),
+        j.freeMode
+          ? 'Free Spin'
+          : '−' + fmt(j.bet)
       );
-      gameReact('slots', 'lose');
+
+      if (!j.freeMode) {
+        gameReact('slots', 'lose');
+      }
+    }
+
+    if (j.awarded > 0) {
+      toast(
+        g1t(
+          'Вы получили ',
+          'Ви отримали ',
+          'You received '
+        ) + j.awarded + ' Free Spins!'
+      );
     }
 
     lockBet(false);
-    $('#spin').disabled = false;
+    SLOT_UI.busy = false;
+
+    if (spinButton) spinButton.disabled = false;
   });
 };
-
 
 /* ================= РАКЕТА ================= */
 
