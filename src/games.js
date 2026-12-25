@@ -161,6 +161,7 @@ function slotLineResult(grid, lineIndex, slots, betLine) {
 }
 
 
+
 // ---------- ПОКУПКА FREE SPINS ----------
 
 export async function Slots_buy(R, p, b) {
@@ -184,8 +185,8 @@ export async function Slots_buy(R, p, b) {
 
   let saved = await sessGet(R.env, uid, key);
 
-  // Перенос старой общей сессии slots_free, если она относится
-  // к выбранному счёту.
+  // Перенос старой общей сессии slots_free,
+  // если она относится к выбранному счёту.
   if (!saved) {
     const legacy = await sessGet(R.env, uid, 'slots_free');
 
@@ -198,10 +199,9 @@ export async function Slots_buy(R, p, b) {
   // Списание стоимости пакета с выбранного счёта.
   debit(R, p, acct, pack.price, 'slots');
 
-  // Если на этом счёте уже есть Free Spins, добавляем ещё 10.
-  // Ставку и линии уже начатой серии сохраняем.
-  const remaining = Math.max(0, Number(saved?.remaining) || 0)
-    + pack.spins;
+  // Добавляем купленные вращения к оставшимся.
+  const remaining =
+    Math.max(0, Number(saved?.remaining) || 0) + pack.spins;
 
   const session = {
     acct,
@@ -227,6 +227,23 @@ export async function Slots_buy(R, p, b) {
   };
 }
 
+
+// ---------- СОСТОЯНИЕ FREE SPINS ----------
+
+export async function Slots_state(R, p, b) {
+  const acct = checkAcct(b.acct);
+  const uid = String(p.v.uid);
+  const key = slotSessionKey(acct);
+
+  const saved = await sessGet(R.env, uid, key);
+
+  return {
+    acct,
+    freeSpins: saved
+      ? Math.max(0, Number(saved.remaining) || 0)
+      : 0
+  };
+}
 
 // ---------- ВРАЩЕНИЕ СЛОТА ----------
 
