@@ -58,7 +58,7 @@ export async function sheetValues(env, ranges) {
     return item && Array.isArray(item.values) ? item.values : [];
   });
 }
-}
+
 export const sheetWrite = (env, range, values, mode) =>
   gfetch(env, '/values/' + encodeURIComponent(range) + '?valueInputOption=' + (mode || 'RAW'), { method: 'PUT', body: JSON.stringify({ range, majorDimension: 'ROWS', values }) });
 export const sheetAppend = (env, range, values) =>
