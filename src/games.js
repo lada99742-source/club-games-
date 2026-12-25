@@ -67,8 +67,24 @@ const SLOT_LINES = [
   [0, 1, 1, 1, 0]
 ];
 
+// Пакеты: каждый содержит 10 бесплатных вращений.
+const SLOT_FREE_PACKS = {
+  bronze:   { name: 'Bronze',   price: 100,  spins: 10 },
+  silver:   { name: 'Silver',   price: 250,  spins: 10 },
+  gold:     { name: 'Gold',     price: 400,  spins: 10 },
+  platinum: { name: 'Platinum', price: 700,  spins: 10 },
+  diamond:  { name: 'Diamond',  price: 1000, spins: 10 }
+};
+
+function slotSessionKey(acct) {
+  return 'slots_free_' + acct;
+}
+
 function slotPick(rows) {
-  const total = rows.reduce((s, x) => s + Math.max(0, num(x.chance)), 0);
+  const total = rows.reduce(
+    (s, x) => s + Math.max(0, num(x.chance)),
+    0
+  );
 
   if (total <= 0) return rows[randInt(rows.length)];
 
@@ -83,7 +99,7 @@ function slotPick(rows) {
 }
 
 function slotType(s) {
-  return String(s.type || 'normal').toLowerCase();
+  return String(s.type || 'normal').toLowerCase().trim();
 }
 
 function slotSymbolMatch(a, b) {
@@ -97,12 +113,15 @@ function slotLineResult(grid, lineIndex, slots, betLine) {
 
   let base = symbols[0];
 
-  if (slotType(base) === 'scatter') {
-    return null;
-  }
+  // Линия, начинающаяся со Scatter, не оплачивается.
+  if (slotType(base) === 'scatter') return null;
 
+  // Если линия начинается с Wild, определяем основной символ
+  // по первому обычному символу.
   if (slotType(base) === 'wild') {
-    base = symbols.find(s => slotType(s) !== 'wild' && slotType(s) !== 'scatter') || base;
+    base = symbols.find(
+      s => slotType(s) !== 'wild' && slotType(s) !== 'scatter'
+    ) || base;
   }
 
   if (slotType(base) === 'scatter') return null;
@@ -111,6 +130,7 @@ function slotLineResult(grid, lineIndex, slots, betLine) {
 
   for (const s of symbols) {
     if (slotType(s) === 'scatter') break;
+
     if (slotSymbolMatch(base, s)) count++;
     else break;
   }
@@ -140,15 +160,102 @@ function slotLineResult(grid, lineIndex, slots, betLine) {
   };
 }
 
+
+// ---------- ПОКУПКА FREE SPINS ----------
+
+export async function Slots_buy(R, p, b) {
+  const acct = checkAcct(b.acct);
+  const packId = String(b.pack || '').toLowerCase().trim();
+  const pack = SLOT_FREE_PACKS[packId];
+
+  if (!pack) {
+    throw new Error('Неизвестный пакет Free Spins');
+  }
+
+  // Ставка и количество линий сохраняются для будущих вращений.
+  const bet = checkBet(R, b.bet, acct);
+  const lines = Math.max(
+    1,
+    Math.min(10, Math.floor(Number(b.lines) || 10))
+  );
+
+  const uid = String(p.v.uid);
+  const key = slotSessionKey(acct);
+
+  let saved = await sessGet(R.env, uid, key);
+
+  // Перенос старой общей сессии slots_free, если она относится
+  // к выбранному счёту.
+  if (!saved) {
+    const legacy = await sessGet(R.env, uid, 'slots_free');
+
+    if (legacy && legacy.acct === acct && Number(legacy.remaining) > 0) {
+      saved = legacy;
+      sessDel(R, p, 'slots_free');
+    }
+  }
+
+  // Списание стоимости пакета с выбранного счёта.
+  debit(R, p, acct, pack.price, 'slots');
+
+  // Если на этом счёте уже есть Free Spins, добавляем ещё 10.
+  // Ставку и линии уже начатой серии сохраняем.
+  const remaining = Math.max(0, Number(saved?.remaining) || 0)
+    + pack.spins;
+
+  const session = {
+    acct,
+    bet: saved && Number(saved.bet) > 0 ? Number(saved.bet) : bet,
+    lines: saved
+      ? Math.max(1, Math.min(10, Math.floor(Number(saved.lines) || lines)))
+      : lines,
+    remaining
+  };
+
+  sessSet(R, p, key, session);
+
+  return {
+    ok: true,
+    pack: packId,
+    packName: pack.name,
+    price: pack.price,
+    spins: pack.spins,
+    remaining,
+    acct,
+    bet: session.bet,
+    lines: session.lines
+  };
+}
+
+
+// ---------- ВРАЩЕНИЕ СЛОТА ----------
+
 export async function Slots_spin(R, p, b) {
   const uid = String(p.v.uid);
-  const saved = await sessGet(R.env, uid, 'slots_free');
+  const requestedAcct = checkAcct(b.acct);
+  const key = slotSessionKey(requestedAcct);
 
-  const freeMode = !!(saved && saved.remaining > 0);
+  let saved = await sessGet(R.env, uid, key);
+
+  // Поддержка старой общей сессии после обновления версии.
+  if (!saved) {
+    const legacy = await sessGet(R.env, uid, 'slots_free');
+
+    if (
+      legacy &&
+      legacy.acct === requestedAcct &&
+      Number(legacy.remaining) > 0
+    ) {
+      saved = legacy;
+      sessDel(R, p, 'slots_free');
+    }
+  }
+
+  const freeMode = !!(saved && Number(saved.remaining) > 0);
 
   const acct = freeMode
     ? checkAcct(saved.acct)
-    : checkAcct(b.acct);
+    : requestedAcct;
 
   const bet = freeMode
     ? Number(saved.bet)
@@ -160,8 +267,12 @@ export async function Slots_spin(R, p, b) {
 
   const slots = R.C.slots;
 
-  if (slots.length < 3) {
+  if (!slots || slots.length < 3) {
     throw new Error('В листе «Слоты» должно быть минимум 3 символа');
+  }
+
+  if (!(bet > 0)) {
+    throw new Error('Не удалось определить ставку для Free Spins');
   }
 
   if (!freeMode) {
@@ -184,7 +295,7 @@ export async function Slots_spin(R, p, b) {
     grid.push(current);
   }
 
-  // Подсчёт выигрышных линий.
+  // Подсчёт активных выигрышных линий.
   const wins = [];
 
   for (let i = 0; i < lines; i++) {
@@ -194,7 +305,7 @@ export async function Slots_spin(R, p, b) {
 
   let win = wins.reduce((sum, x) => sum + x.amount, 0);
 
-  // Подсчёт Scatter.
+  // Подсчёт Scatter по всему игровому полю.
   let scatters = 0;
 
   grid.forEach(row => {
@@ -203,38 +314,38 @@ export async function Slots_spin(R, p, b) {
     });
   });
 
-  // 3 Scatter = 8 фриспинов.
-  // 4 Scatter = 10 фриспинов.
-  // 5 и больше Scatter = 15 фриспинов.
+  // Награда за Scatter.
   let awarded = 0;
 
   if (scatters >= 5) awarded = 15;
   else if (scatters === 4) awarded = 10;
   else if (scatters === 3) awarded = 8;
 
-  // Обновление бесплатных вращений.
-  let remaining = 0;
+  // Списываем использованный Free Spin и добавляем новые,
+  // если выпали Scatter.
+  const previous = freeMode
+    ? Math.max(0, Number(saved.remaining) - 1)
+    : 0;
 
-  if (freeMode) {
-    remaining = Math.max(0, Number(saved.remaining) - 1);
-  }
-
-  remaining += awarded;
+  const remaining = previous + awarded;
 
   if (remaining > 0) {
-    sessSet(R, p, 'slots_free', {
+    sessSet(R, p, key, {
       acct,
       bet,
       lines,
       remaining
     });
   } else {
-    sessDel(R, p, 'slots_free');
+    sessDel(R, p, key);
   }
 
-  // Выплата и статистика.
+  // Выигрыш всегда зачисляется на тот же счёт,
+  // с которого была сделана ставка или куплены Free Spins.
   credit(R, p, acct, win, 'slots');
 
+  // Бесплатное вращение записывается в статистику с нулевой ставкой.
+  // Покупка пакета отдельным игровым раундом не считается.
   finishRound(
     R,
     p,
