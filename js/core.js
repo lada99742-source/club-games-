@@ -891,13 +891,15 @@ async function boot() {
 
     var j = await api('init');
 
-    S.me = j.me;
-    S.cfg = j.cfg;
-    S.slots = j.slots;
-    S.wheel = j.wheel;
-    S.scratch = j.scratch;
-    S.contacts = j.contacts;
-    S.active = j.active;
+    S.me = j.me || {};
+S.cfg = j.cfg || {};
+
+S.slots = Array.isArray(j.slots) ? j.slots : [];
+S.wheel = Array.isArray(j.wheel) ? j.wheel : [];
+S.scratch = Array.isArray(j.scratch) ? j.scratch : [];
+S.contacts = Array.isArray(j.contacts) ? j.contacts : [];
+
+S.active = j.active || {};
 
     document.title = 'CHIPALINO GAMES';
 
