@@ -14,6 +14,7 @@ import { runPromos, cleanSessions } from './promo.js';
 import * as G from './games.js';
 import * as S from './social.js';
 import * as A from './admin.js';
+import * as P from './poker.js';
 import { kvGet } from './db.js';
 
 const ROUTES = {
