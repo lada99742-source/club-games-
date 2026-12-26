@@ -1907,28 +1907,58 @@ function onClick(e) {
     music();
   }
 
-  if (a === 'use' || a === 'buy') {
-    const [kind, id] = v.split(':');
+ 
+if (a === 'use' || a === 'buy') {
+  const [kind, id] = v.split(':');
 
-    const x = (kind === 'back' ? allBacks() : allTables())
-      .find(y => y.id === id);
+  if (kind !== 'back' && kind !== 'table') return;
 
-    if (a === 'buy') {
+  const list = kind === 'back' ? allBacks() : allTables();
+  const x = list.find(y => y.id === id);
+
+  if (!x) {
+    notify('Предмет не найден');
+    return render();
+  }
+
+  if (a === 'buy') {
+    if (x.lvl) {
+      notify('🔒 Предмет открывается по уровню');
+      return render();
+    }
+
+    if (owns(x)) {
+      S[kind] = id;
+      notify('✓ Предмет выбран');
+    } else {
       if (g && !g.over) {
-        notify('⏳ ' + t('next'));
+        notify('⏳ Заверши текущую раздачу');
         return render();
       }
 
-      if (S.chips < x.price) return;
+      if (S.chips < x.price) {
+        notify('Недостаточно фишек!');
+        return render();
+      }
 
       S.chips -= x.price;
       S.owned.push(id);
 
       if (g) g.players[0].chips = S.chips;
+
+      S[kind] = id;
+      notify('✓ Покупка успешна!');
+    }
+  } else {
+    if (!owns(x)) {
+      notify('Сначала купи этот предмет');
+      return render();
     }
 
     S[kind] = id;
+    notify('✓ Выбрано!');
   }
+}
 
   save();
   render();
