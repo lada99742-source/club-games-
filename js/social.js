@@ -57,33 +57,28 @@ SCREENS.top = {
   }
 };
 
-/* ---------- Турниры ---------- */
-
+/* ---------- Покер ---------- */
 SCREENS.tours = {
   tab: 'tours',
-  title: 'Турниры',
+  title: 'Покер',
 
   mount: function (el) {
-    loading(el);
+    if (!window.ChipalinoPoker) {
+      el.innerHTML =
+        '<div class="card">' +
+          '<b>Покер не загрузился</b>' +
+          '<div class="muted">Проверь подключение poker.js</div>' +
+        '</div>';
+      return;
+    }
 
-    api('tours').then(function (j) {
-      if (CUR !== SCREENS.tours) return;
+    window.ChipalinoPoker.mount(el);
+  },
 
-      if (!j.tours.length) {
-        el.innerHTML = '<div class="card"><b>Сейчас турниров нет</b><div class="muted" style="margin-top:6px">Следите за новостями в боте: мы сообщим о новом турнире.</div></div>';
-        return;
-      }
-
-      el.innerHTML = j.tours.map(function (t) {
-        return '<div class="card"><div class="row between"><h2 style="margin:0">' + esc(t.name) + '</h2><span class="tag">' + esc(t.from.slice(5)) + ' – ' + esc(t.to.slice(5)) + '</span></div>' +
-          '<div class="muted" style="margin:6px 0">Очки: ' + (t.metric === 'оборот' ? 'сумма ваших ставок' : 'сумма выигрышей') + ' на основном счёте.</div>' +
-          (t.prize ? '<div class="banner push" style="margin:8px 0"><span>Приз</span><b style="font-size:15px">' + esc(t.prize) + '</b></div>' : '') +
-          rankRows(t.rows) +
-          '<div style="margin-top:8px">' + (t.me ? 'Вы на <b>' + t.me.rank + '</b> месте · ' + fmt(t.me.score) : 'Вы пока без очков') + '</div></div>';
-      }).join('');
-    }).catch(function (e) {
-      failBox(el, e);
-    });
+  unmount: function () {
+    if (window.ChipalinoPoker) {
+      window.ChipalinoPoker.unmount();
+    }
   }
 };
 
