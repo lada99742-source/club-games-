@@ -1776,13 +1776,15 @@ const VIEWS = {
 function render() {
   if (!root || !open_) return;
 
-  const back = allBacks().find(x => x.id === S.back) || BACKS[0];
-  const top = root.scrollTop;
+ const back = allBacks().find(x => x.id === S.back) || BACKS[0];
+const table = allTables().find(x => x.id === S.table) || TABLES[0];
+const top = root.scrollTop;
 
   root.className =
     `chipalino-poker ${S.set.big ? 'big' : ''} ${S.set.holiday ? 'xmas' : ''}`;
 
-  root.style.setProperty('--back', back.css);
+ root.style.setProperty('--table-a', table.c[0]);
+root.style.setProperty('--table-b', table.c[1]);
 
   root.innerHTML =
     VIEWS[view]() +
