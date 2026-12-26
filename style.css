@@ -991,3 +991,19 @@ hr {
   overflow-y: auto;
   min-width: 0;
 }
+/* CHIPALINO POKER — контраст карт */
+.chipalino-poker .card {
+  background: #fffdf5 !important;
+  color: #171717;
+  border: 1px solid #d7c9a8;
+  box-shadow: 0 2px 5px rgba(0,0,0,.35);
+}
+
+.chipalino-poker .card[style*="e53935"] {
+  color: #e53935 !important;
+}
+
+.chipalino-poker .card.back {
+  background: linear-gradient(135deg, #651515, #1b0808) !important;
+  border: 2px solid #d6a83e;
+}
