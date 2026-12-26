@@ -973,29 +973,40 @@ function newBot(id, stack, st, boss) {
 }
 
 function refill(p) {
-  if (p.chips < CONFIG.bigBlind) {
-    p.chips = p.human ? CONFIG.startChips : p.start;
+  if (!p.human && p.chips < CONFIG.bigBlind) {
+    p.chips = p.start;
   }
 }
 
-function sit(n, boss) {
-  if (G()) S.chips = G().players[0].chips;
+async function sit(n, boss) {
+  try {
+    const result = await api('poker_start');
 
-  const me = { human:true, chips:S.chips };
-  refill(me);
+    S.chips = result.stack;
 
-  const ids = shuffle(Object.keys(BOTS)).slice(0, n);
+    const me = {
+      human: true,
+      chips: result.stack
+    };
 
-  const bots = boss
-    ? [Object.assign(
-        newBot(boss.id, boss.stack, boss.st, boss.lvl),
-        { prize:boss.prize }
-      )]
-    : ids.map(id => newBot(id, CONFIG.startChips, BOTS[id].st));
+    const ids = shuffle(Object.keys(BOTS)).slice(0, n);
 
-  S.g = createGame([me, ...bots]);
-  view = 'table';
-  deal();
+    const bots = boss
+      ? [Object.assign(
+          newBot(boss.id, boss.stack, boss.st, boss.lvl),
+          { prize: boss.prize }
+        )]
+      : ids.map(id =>
+          newBot(id, CONFIG.startChips, BOTS[id].st)
+        );
+
+    S.g = createGame([me, ...bots]);
+    view = 'table';
+    deal();
+  } catch (e) {
+    notify(e.message || 'Ошибка входа за стол');
+    render();
+  }
 }
 
 function deal() {
@@ -1819,7 +1830,7 @@ function go(v) {
   render();
 }
 
-function onClick(e) {
+async function onClick(e) {
   if (!ac) {
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -1844,12 +1855,21 @@ function onClick(e) {
   }
   if (a === 'next') return deal();
 
-  if (a === 'leave') {
+ if (a === 'leave') {
+  try {
+    await api('poker_finish', {
+      stack: g.players[0].chips
+    });
+
     S.chips = g.players[0].chips;
     S.g = null;
     save();
     return go('menu');
+  } catch (e) {
+    notify(e.message || 'Не удалось вернуть фишки');
+    return;
   }
+}
 
   if (mine && a === 'fold') return move('fold');
   if (mine && a === 'call') return move('call');
