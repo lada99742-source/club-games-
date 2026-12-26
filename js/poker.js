@@ -3,9 +3,9 @@
 (function () {
 'use strict';
 const CONFIG = {
-  navSelector: '.bottom-nav',   // CSS-селектор твоей нижней панели
-  imgPath: 'img/',              // папка с картинками персонажей
-  smallBlind: 10, bigBlind: 20,
+  imgPath: 'images/characters/',
+  smallBlind: 10,
+  bigBlind: 20,
   startChips: 2000,
   turnSeconds: 20,
   botDelay: 900
@@ -554,7 +554,11 @@ function onClick(e) {
   if (a === 'lesson') lesson = (lesson + Number(v) + LESSONS[0].length) % LESSONS[0].length;
   if (a === 'avatar') S.avatar = v;
   if (a === 'frame' || a === 'title') S[a] = Number(v);
-  if (a === 'lang') { S.set.lang = v; if (g) g.used = {}; label(); }
+  if (a === 'lang') {
+  S.set.lang = v;
+  localStorage.setItem('lang', v);
+  if (g) g.used = {};
+}
   if (a === 'speed') S.set.speed = Number(v);
   if (a === 'toggle') { S.set[v] = !S.set[v]; music(); }
   if (a === 'use' || a === 'buy') {
