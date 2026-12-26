@@ -1454,7 +1454,14 @@ function tableView() {
     <div class="bots">${bots}</div>
 
     <div class="table"
-         style="background:radial-gradient(${table.c[0]},${table.c[1]})">
+     style="
+       background:
+         radial-gradient(ellipse at center, ${table.c[0]} 0%, ${table.c[1]} 100%);
+       border-color: ${table.c[0]};
+       box-shadow:
+         inset 0 0 25px rgba(0,0,0,.35),
+         0 0 18px rgba(0,0,0,.25);
+     ">
 
       <div class="${bank ? 'pot' : ''}">
         ${t('bank')}: <b>${bank}</b> 🪙
