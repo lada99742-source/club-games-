@@ -1339,9 +1339,7 @@ function tableView() {
       <div>🪙 ${p.chips}</div>
 
       <div class="cards">
-        ${p.cards.map(c =>
-          cardHTML(c, p.show || (g.over && g.showdown && !p.folded) ? '' : null)
-        ).join('')}
+        ${p.cards.map(c => cardHTML(g.over && g.showdown && !p.folded ? c : null)).join('')}
       </div>
 
       <div>${actText(p.last) || '&nbsp;'}</div>
