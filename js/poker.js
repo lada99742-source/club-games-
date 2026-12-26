@@ -1234,18 +1234,21 @@ const allTables = () => TABLES.concat(LVL_TABLES);
 const owns = x => x.lvl ? S.lvl >= x.lvl : S.owned.includes(x.id);
 
 function cardHTML(c, cls) {
-  if (!c) return `<div class="card back ${cls || ''}"></div>`;
+  if (!c) return `<div class="card back"></div>`;
 
-  const color = S.set.four
-    ? ['#151515','#d02b2b','#1f5fd6','#13863a'][c.s]
-    : c.s === 1 || c.s === 2
-      ? '#d02b2b'
-      : '#151515';
+  const rank = c.r === 10 ? '10' : RANKS[c.r - 2];
+  const suit = SUITS[c.s];
 
-  return `<div class="card ${cls || ''}" style="color:${color}">
-    <span>${c.r === 10 ? '10' : RANKS[c.r - 2]}</span>
-    <span>${SUITS[c.s]}</span>
-  </div>`;
+  const color = c.s === 1 || c.s === 2
+    ? '#e53935'
+    : '#171717';
+
+  return `
+    <div class="card ${cls || ''}" style="color:${color}">
+      <span>${rank}</span>
+      <span>${suit}</span>
+    </div>
+  `;
 }
 
 const ava = id => `
