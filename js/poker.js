@@ -1408,7 +1408,7 @@ function tableView() {
       ? ''
       : btn('pre', `${pre ? '☑' : '☐'} ${t('pre')}`);
   }
-
+  const demoBalance = walletChips();
   const winners = g.players
     .filter(p => p.win)
     .map(p =>
@@ -1462,7 +1462,7 @@ function tableView() {
         ${btn('go', '⚙️', '', 'settings')}
       </span>
 
-      <span>🪙 ${me.chips}</span>
+      <span>🪙 ${demoBalance}</span>
     </div>
 
     <div class="bots">${bots}</div>
