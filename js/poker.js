@@ -845,7 +845,10 @@ const el = h => {
   d.innerHTML = h.trim();
   return d.firstChild;
 };
-
+// Общий демо-баланс CHIPALINO
+const walletChips = () => {
+  return Number(window.S?.bal?.demo || 0);
+};
 /* ---------- ЗВУК ---------- */
 
 let ac, musicT;
@@ -1284,8 +1287,8 @@ const head = title => `
   <div class="top">
     ${btn('go', '‹', '', 'menu')}
     <span>${title}</span>
-    <span>🪙 ${S.chips}</span>
-  </div>`;
+<span>🪙 ${walletChips()}</span>
+</div>`;
 
 function menuView() {
   const xp = Math.round(100 * S.xp / need());
@@ -1293,7 +1296,7 @@ function menuView() {
   return `
     <div class="top">
       <span>CHIPALINO POKER</span>
-      <span>🪙 ${S.chips}</span>
+      <span>🪙 ${walletChips()}</span>
     </div>
 
     <div class="box center">
