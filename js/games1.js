@@ -185,7 +185,7 @@ function slotMount(el) {
 
     betBox() +
 
-    '<button class="btn" id="spin" data-act="spin">' +
+    '<button class="btn game-action" id="spin" data-act="spin">' +
       g1t('Крутить', 'Крутити', 'Spin') +
     '</button>' +
 
@@ -725,7 +725,7 @@ SCREENS.rocket = {
       '<input class="autoin" id="rautov" inputmode="decimal" value="2.00" aria-label="' +
       g1t('Множитель автовывода', 'Множник автовиводу', 'Auto cashout multiplier') +
       '"><b>x</b></span></div>' +
-      '<button class="btn" id="rbtn" data-act="rktGo">' +
+      '<button class="btn game-action" id="rbtn" data-act="rktGo">' +
       g1t('Старт', 'Старт', 'Start') +
       '</button>';
 
@@ -1051,7 +1051,7 @@ SCREENS.blackjack = {
 
       '<div id="res"></div>' +
 
-      '<div class="actions" id="bjact" style="display:none">' +
+      '<div class="actions game-action-group" id="bjact" style="display:none">' +
         '<button class="btn" data-act="bjHit">' +
         g1t('Ещё', 'Ще', 'Hit') +
         '</button>' +
@@ -1070,7 +1070,7 @@ SCREENS.blackjack = {
 
       '<div id="bjbet">' + betBox() + '</div>' +
 
-      '<button class="btn" id="bjgo" data-act="bjStart">' +
+      '<button class="btn game-action" id="bjgo" data-act="bjStart">' +
       g1t('Раздать', 'Роздати', 'Deal') +
       '</button>' +
 
@@ -1285,11 +1285,11 @@ SCREENS.mines = {
 
       '<div id="mbet">' + betBox() + '</div>' +
 
-      '<button class="btn" id="mgo" data-act="mStart">' +
+      '<button class="btn game-action" id="mgo" data-act="mStart">' +
       g1t('Играть', 'Грати', 'Play') +
       '</button>' +
 
-      '<button class="btn green" id="mcash" data-act="mCash" style="display:none">' +
+      '<button class="btn green game-action" id="mcash" data-act="mCash" style="display:none">' +
       g1t('Забрать', 'Забрати', 'Cash out') +
       '</button>' +
 
