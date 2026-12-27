@@ -400,7 +400,6 @@ function awardShowdown(g) {
 
   g.over = true;
 }
-  g.busted = g.players.find(p => p.human)?.chips <= 0;
 
 function finishIfNeeded(s) {
   const g = s.g;
