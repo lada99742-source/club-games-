@@ -194,11 +194,21 @@ const pot = g => g.players.reduce((n, p) => n + p.total, 0);
 function publicGame(g) {
   const out = clone(g);
 
-  if (!g.over) {
-    out.players.forEach((p, i) => {
-      if (i !== 0 && !p.folded) p.cards = [];
-    });
-  }
+  out.players.forEach((p, i) => {
+    // Карты самого игрока оставляем видимыми.
+    if (p.human) return;
+
+    // Карты сбросивших игроков никогда не показываем.
+    if (p.folded) {
+      p.cards = [];
+      return;
+    }
+
+    // Во время игры скрываем карты остальных игроков.
+    if (!g.over) {
+      p.cards = [];
+    }
+  });
 
   return out;
 }
