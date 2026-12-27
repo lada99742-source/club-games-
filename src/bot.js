@@ -8,8 +8,14 @@ import { topRows } from './social.js';
 import { runPromos, promoTestTo } from './promo.js';
 import { refreshConfig } from './sheets.js';
 import { syncAll } from './sync.js';
+import {
+  MAINTENANCE_GAMES,
+  maintenanceStatus,
+  setGameMaintenance,
+  broadcastMaintenance
+} from './maintenance.js';
 
-export async function handleUpdate(env, C, u) {
+export async function handleUpdate(env, C, u, ctx) {
   if (u.my_chat_member && u.my_chat_member.chat && u.my_chat_member.chat.type === 'private') {
     const st = u.my_chat_member.new_chat_member.status;
     await markBlocked(env, u.my_chat_member.from.id, st === 'kicked' || st === 'left');
@@ -46,7 +52,73 @@ export async function handleUpdate(env, C, u) {
     return;
   }
   if (!admin) return;
+  // ---------- ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ ----------
 
+  if (cmd === '/close' || cmd === '/open') {
+    const target = String(parts[1] || '').toLowerCase();
+    const closed = cmd === '/close';
+
+    if (target !== 'all' && !MAINTENANCE_GAMES[target]) {
+      await say(
+        'Укажи игру:\n' +
+        Object.entries(MAINTENANCE_GAMES)
+          .map(([id, name]) => '/' + (closed ? 'close' : 'open') + ' ' + id + ' — ' + name)
+          .join('\n') +
+        '\n\nТакже доступны: /close all и /open all'
+      );
+      return;
+    }
+
+    const games = target === 'all'
+      ? Object.keys(MAINTENANCE_GAMES)
+      : [target];
+
+    const changed = [];
+
+    for (const game of games) {
+      const updated = await setGameMaintenance(env, game, closed);
+      if (updated) changed.push(game);
+    }
+
+    if (!changed.length) {
+      await say(closed
+        ? 'Выбранные игры уже закрыты.'
+        : 'Выбранные игры уже открыты.'
+      );
+      return;
+    }
+
+    await say(
+      (closed ? '🔧 Игры закрыты: ' : '✅ Игры открыты: ') +
+      changed.map(g => MAINTENANCE_GAMES[g]).join(', ') +
+      '\n\nУведомление пользователям отправляется.'
+    );
+
+    if (ctx) {
+      ctx.waitUntil(
+        broadcastMaintenance(env, changed, closed)
+          .catch(e => console.log('maintenance broadcast error', e.message))
+      );
+    } else {
+      await broadcastMaintenance(env, changed, closed);
+    }
+
+    return;
+  }
+
+  if (cmd === '/status') {
+    const status = await maintenanceStatus(env);
+
+    const lines = Object.entries(MAINTENANCE_GAMES).map(([id, name]) =>
+      (status[id] ? '🔴 Закрыта' : '🟢 Открыта') + ' — ' + name +
+      ' (' + id + ')'
+    );
+
+    await say('<b>Состояние игр</b>\n\n' + lines.join('\n'));
+    return;
+  }
+  
+  
   if (cmd === '/give' || cmd === '/take') {
     const amount = Math.floor(Number(parts[2]));
     if (!parts[1] || !(amount > 0)) return void (await say('Формат: ' + cmd + ' ID_или_@ник сумма'));
