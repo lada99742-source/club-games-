@@ -400,6 +400,7 @@ function awardShowdown(g) {
 
   g.over = true;
 }
+  g.busted = g.players.find(p => p.human)?.chips <= 0;
 
 function finishIfNeeded(s) {
   const g = s.g;
@@ -725,15 +726,32 @@ export async function Poker_leave(R, p) {
   const s = await sessGet(R.env, uid, GAME);
 
   if (!s) throw new Error('Покерная сессия не найдена');
-  if (!s.g.over) throw new Error('Сначала заверши раздачу');
+  if (!s.g || !s.g.over) {
+    throw new Error('Сначала заверши раздачу');
+  }
 
-  const returned = Math.max(0, Math.floor(s.players[0].chips));
-  if (returned) {
+  const player = s.g.players.find(x => x.human);
+
+  if (!player) throw new Error('Игрок не найден');
+
+  // Если игрок проиграл весь стек — возврат запрещён.
+  const returned = s.g.busted
+    ? 0
+    : Math.max(0, Math.floor(player.chips));
+
+  if (returned > 0) {
     setBal(p, 'demo', bal(p, 'demo') + returned);
-    R.tx.journal(p, 'demo', 'выигрыш', returned, 'Покер: возврат остатка');
+    R.tx.journal(
+      p,
+      'demo',
+      'выигрыш',
+      returned,
+      'Покер: возврат остатка'
+    );
   }
 
   R.tx.sessDel(uid, GAME);
+
   return { returned };
 }
 
@@ -753,6 +771,7 @@ export async function Poker_rebuy(R, p, b) {
   R.tx.journal(p, 'demo', 'ставка', -amount, 'Покер: пополнение стека');
 
   s.players[0].chips += amount;
+  s.g.busted = false;
   s.inTotal += amount;
   s.players[0].folded = false;
 
