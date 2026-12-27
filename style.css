@@ -1017,3 +1017,17 @@ hr {
   ) !important;
   transition: background .3s ease;
 }
+.game-action {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: auto;
+  z-index: 100;
+  box-sizing: border-box;
+}
+
+/* Чтобы кнопка не закрывала содержимое игры */
+#view {
+  padding-bottom: 90px;
+}
