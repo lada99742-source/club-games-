@@ -55,7 +55,7 @@ async function handleApi(env, ctx, b) {
   const fn = ROUTES[act];
   if (!fn) throw new Error('Неизвестное действие');
   const R = { env, C, tx: new Tx(env), after: [] };
-  cconst p = await ensurePlayer(R, user);
+  const p = await ensurePlayer(R, user);
 
 if (act.startsWith('admin_') && !isAdmin(env, p.v.uid)) {
   throw new Error('Нет доступа');
