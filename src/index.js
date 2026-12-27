@@ -16,6 +16,7 @@ import * as S from './social.js';
 import * as A from './admin.js';
 import * as P from './poker.js';
 import { kvGet } from './db.js';
+import { checkGameMaintenance } from './maintenance.js';
 
 const ROUTES = {
   init: S.api_init, demoRefill: S.api_demoRefill, history: S.api_history, top: S.api_top, tours: S.api_tours,
@@ -54,8 +55,13 @@ async function handleApi(env, ctx, b) {
   const fn = ROUTES[act];
   if (!fn) throw new Error('Неизвестное действие');
   const R = { env, C, tx: new Tx(env), after: [] };
-  const p = await ensurePlayer(R, user);
-  if (act.startsWith('admin_') && !isAdmin(env, p.v.uid)) throw new Error('Нет доступа');
+  cconst p = await ensurePlayer(R, user);
+
+if (act.startsWith('admin_') && !isAdmin(env, p.v.uid)) {
+  throw new Error('Нет доступа');
+}
+
+await checkGameMaintenance(env, act, b, p.v.uid);
   const res = (await fn(R, p, b)) || {};
   await R.tx.commit();
   res.ok = true;
@@ -116,7 +122,7 @@ export default {
         const u = await req.json();
         if (u.update_id !== undefined) {
           const ins = await env.DB.prepare('INSERT OR IGNORE INTO seen_updates(id,ts) VALUES(?,?)').bind(u.update_id, Date.now()).run();
-          if (ins.meta.changes === 1) await handleUpdate(env, await getConfig(env), u);
+if (ins.meta.changes === 1) await handleUpdate(env, await getConfig(env), u, ctx);
         }
       } catch (e) { console.log('tg error', e && e.message); }
       return text('ok');
