@@ -846,4 +846,3 @@ export async function Poker_use(R, p, b) {
   saveProfile(R, uid, profile);
   return { profile };
 }
-  g.busted = g.players.find(p => p.human)?.chips <= 0;
