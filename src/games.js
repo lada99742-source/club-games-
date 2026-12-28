@@ -107,65 +107,105 @@ function slotType(s) {
 }
 
 function slotSymbolMatch(a, b) {
-  return a.code === b.code || slotType(b) === 'wild';
+  if (!a || !b) return false;
+
+  return (
+    a.code === b.code ||
+    slotType(a) === 'wild' ||
+    slotType(b) === 'wild'
+  );
 }
 
 function slotLineResult(grid, lineIndex, slots, betLine) {
-  const pattern = SLOT_LINES[lineIndex];
-  const indexes = pattern.map((row, col) => grid[row][col]);
-  const symbols = indexes.map(i => slots[i]);
+  const path = SLOT_LINES[lineIndex];
 
-  let base = symbols[0];
+  const symbols = path.map((row, col) => {
+    return slots.find(s => s.code === grid[row][col]) || null;
+  });
 
-  // Линия, начинающаяся со Scatter, не оплачивается.
-  if (slotType(base) === 'scatter') return null;
+  if (!symbols.length || !symbols[0]) return null;
 
-  // Если линия начинается с Wild, определяем основной символ
-  // по первому обычному символу.
-  if (slotType(base) === 'wild') {
-    base = symbols.find(
-      s => slotType(s) !== 'wild' && slotType(s) !== 'scatter'
-    ) || base;
-  }
+  // Scatter не участвует в обычной линии
+  if (slotType(symbols[0]) === 'scatter') return null;
 
-  if (slotType(base) === 'scatter') return null;
+  // Ищем обычный символ, который будут заменять Wild
+  const base = symbols.find(s =>
+    s &&
+    slotType(s) !== 'wild' &&
+    slotType(s) !== 'scatter'
+  );
+
+  // Линия только из Wild без обычного символа не оплачивается
+  if (!base) return null;
 
   let count = 0;
+  const positions = [];
+  const winningSymbols = [];
 
-  for (const s of symbols) {
-    if (slotType(s) === 'scatter') break;
+  // Считаем совпадения слева направо
+  for (let col = 0; col < symbols.length; col++) {
+    const s = symbols[col];
 
-    if (slotSymbolMatch(base, s)) count++;
-    else break;
+    if (!s || slotType(s) === 'scatter') break;
+
+    if (s.code !== base.code && slotType(s) !== 'wild') {
+      break;
+    }
+
+    count++;
+    winningSymbols.push(s);
+
+    positions.push({
+      r: path[col],
+      c: col
+    });
   }
 
   if (count < 3) return null;
 
-  const mult = count >= 5
-    ? num(base.mult5, num(base.mult4, num(base.mult, 0)))
-    : count === 4
-      ? num(base.mult4, num(base.mult, 0))
-      : num(base.mult, 0);
+  // Базовая выплата символа
+  let baseMult = Number(base.mult) || 0;
 
-  const amount = Math.floor(betLine * mult);
+  if (count >= 5) {
+    baseMult = Number(base.mult5) || baseMult;
+  } else if (count === 4) {
+    baseMult = Number(base.mult4) || baseMult;
+  }
 
-  if (amount <= 0) return null;
+  if (baseMult <= 0) return null;
+
+  // Складываем множители Wild
+  let wildTotal = 0;
+
+  for (const s of winningSymbols) {
+    if (slotType(s) !== 'wild') continue;
+
+    const wm = Number(s.wildMult) || 0;
+
+    if (wm > 1) {
+      wildTotal += wm;
+    }
+  }
+
+  // Если множительных Wild нет — обычная выплата
+  const wildMultiplier = wildTotal > 0
+    ? Math.min(100, wildTotal)
+    : 1;
+
+  const finalMult = baseMult * wildMultiplier;
+  const amount = Math.floor(betLine * finalMult);
 
   return {
     line: lineIndex + 1,
     symbol: base.code,
     count,
-    mult,
+    mult: finalMult,
+    baseMult,
+    wildMultiplier,
     amount,
-    positions: pattern.slice(0, count).map((row, col) => ({
-      row,
-      col
-    }))
+    positions
   };
 }
-
-
-
 // ---------- ПОКУПКА FREE SPINS ----------
 
 export async function Slots_buy(R, p, b) {
@@ -336,12 +376,34 @@ export async function Slots_spin(R, p, b) {
   });
 
   // Награда за Scatter.
-  let awarded = 0;
+  const wins = [];
 
-  if (scatters >= 5) awarded = 15;
-  else if (scatters === 4) awarded = 10;
-  else if (scatters === 3) awarded = 8;
+  for (let i = 0; i < lines; i++) {
+    const result = slotLineResult(grid, i, slots, betLine);
+    if (result) wins.push(result);
+  }
 
+  let win = wins.reduce((sum, x) => sum + x.amount, 0);
+
+  // Подсчёт Scatter по всему игровому полю.
+  let scatters = 0;
+
+  grid.forEach(row => {
+    row.forEach(index => {
+      if (slotType(slots[index]) === 'scatter') scatters++;
+    });
+  });
+
+  // Подсчёт Scatter по всему игровому полю.
+  let scatters = 0;
+
+  grid.forEach(row => {
+    row.forEach(index => {
+      if (slotType(slots[index]) === 'scatter') scatters++;
+    });
+  });
+
+  
   // Списываем использованный Free Spin и добавляем новые,
   // если выпали Scatter.
   const previous = freeMode
