@@ -1183,17 +1183,28 @@ function minesBuildOptions() {
 
   MN.m = Math.max(1, Math.min(Number(MN.m) || 1, maxMines));
 
-  var html = '';
+  wrap.innerHTML =
+    '<div class="mines-slider-box">' +
+      '<div class="mines-slider-head">' +
+        '<span>' + g1t('Количество мин', 'Кількість мін', 'Number of mines') + '</span>' +
+        '<b id="minesCount">' + MN.m + '</b>' +
+      '</div>' +
+      '<input type="range" id="minesRange" min="1" max="' + maxMines +
+      '" step="1" value="' + MN.m + '">' +
+      '<div class="mines-slider-limits">' +
+        '<span>1</span>' +
+        '<span>' + maxMines + '</span>' +
+      '</div>' +
+    '</div>';
 
-  for (var i = 1; i <= maxMines; i++) {
-    html +=
-      '<button data-act="mSel" data-arg="' + i +
-      '" class="' + (MN.m === i ? 'on' : '') + '">' +
-      i +
-      '</button>';
-  }
+  var slider = $('#minesRange');
 
-  wrap.innerHTML = html;
+  slider.addEventListener('input', function () {
+    MN.m = Number(this.value);
+
+    var count = $('#minesCount');
+    if (count) count.textContent = MN.m;
+  });
 }
 /* ---------- ОТРИСОВКА ИГРЫ ---------- */
 
