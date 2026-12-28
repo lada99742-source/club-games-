@@ -1,4 +1,3 @@
-
 /* games1.js — Слоты, Ракета, Блэкджек, Мины — RU / UK / EN */
 
 /* ================= ПЕРЕВОДЫ ================= */
@@ -32,13 +31,56 @@ function g1title(key) {
 var SLOT_UI = {
   lines: 10,
   busy: false,
-  freeSpins: 0
+  freeSpins: 0,
+  sticky: [],     // липкие Wild во фриспинах: {row, col, x}
+  buyMult: 100,
+  buySpins: 10
 };
 
 function slotCellHTML(index) {
   var s = S.slots[index];
   return s ? symHTML(s) : '';
 }
+
+function slotIsSticky(row, col) {
+  return SLOT_UI.sticky.some(function (w) {
+    return w.row === row && w.col === col;
+  });
+}
+
+// Подписи «×N» на липких Wild.
+function slotBadges(sticky) {
+  (sticky || []).forEach(function (w) {
+    var reel = $('#sr' + w.col);
+    var cell = reel && reel.children[w.row];
+    if (!cell) return;
+
+    var old = cell.querySelector('.wild-x');
+    if (old) old.remove();
+
+    cell.style.position = 'relative';
+    cell.insertAdjacentHTML('beforeend',
+      '<b class="wild-x" style="position:absolute;right:2px;bottom:2px;' +
+      'padding:1px 5px;border-radius:6px;background:#e6c46b;color:#14101a;' +
+      'font-size:12px;z-index:2">×' + Number(w.x) + '</b>');
+  });
+}
+
+function slotBuyRefresh() {
+  var b = $('#slotbuy');
+  if (!b) return;
+
+  var i = $('#betin');
+  var bet = clampBet(i ? i.value : S.bet);
+
+  b.textContent = '🎁 ' + SLOT_UI.buySpins + ' Free Spins ' +
+    g1t('за ', 'за ', 'for ') + fmt(bet * SLOT_UI.buyMult);
+  b.disabled = SLOT_UI.freeSpins > 0;
+}
+
+// Цена бонуса меняется вместе со ставкой.
+document.addEventListener('click', function () { setTimeout(slotBuyRefresh, 0); });
+document.addEventListener('change', function () { setTimeout(slotBuyRefresh, 0); });
 
 function slotRenderGrid(grid, wins) {
   var winPositions = {};
@@ -89,6 +131,8 @@ function slotAnimateColumn(col) {
   if (!reel) return;
 
   for (var row = 0; row < 3; row++) {
+    if (slotIsSticky(row, col)) continue;
+
     reel.children[row].innerHTML = slotCellHTML(
       rnd(S.slots.length)
     );
@@ -117,6 +161,8 @@ function slotUpdateInfo(data) {
       '<span>Free Spins</span>' +
       '<b style="color:#e6c46b">' + count + '</b>' +
     '</div>';
+
+  slotBuyRefresh();
 }
 
 function slotSetLines(n) {
@@ -156,13 +202,8 @@ function slotMount(el) {
       '</button>';
   }
 
-  var packs = [
-    ['bronze', 'Bronze', 100],
-    ['silver', 'Silver', 250],
-    ['gold', 'Gold', 400],
-    ['platinum', 'Platinum', 700],
-    ['diamond', 'Diamond', 1000]
-  ];
+  SLOT_UI.sticky = [];
+  SLOT_UI.freeSpins = 0;
 
   el.innerHTML =
     gameMascotHTML('slots') +
@@ -189,27 +230,14 @@ function slotMount(el) {
       g1t('Крутить', 'Крутити', 'Spin') +
     '</button>' +
 
-    '<div class="card">' +
-      '<div style="font-weight:800;margin-bottom:10px">' +
-        '🎁 Free Spins' +
-      '</div>' +
+    '<button class="btn ghost" id="slotbuy" data-act="slotBuy"></button>' +
 
-      '<div class="muted" style="margin-bottom:12px">' +
-        g1t(
-          'Выберите пакет. Каждый пакет содержит 10 бесплатных вращений.',
-          'Оберіть пакет. Кожен пакет містить 10 безкоштовних обертань.',
-          'Choose a pack. Every pack contains 10 free spins.'
-        ) +
-      '</div>' +
-
-      packs.map(function (p) {
-        return '<button class="btn ghost slot-pack" ' +
-          'data-act="slotBuy" data-arg="' + p[0] + '" ' +
-          'style="margin-bottom:8px">' +
-          '<span>' + p[1] + '</span>' +
-          '<span>' + fmt(p[2]) + '</span>' +
-          '</button>';
-      }).join('') +
+    '<div class="muted">' +
+      g1t(
+        'Во фриспинах Wild остаётся на месте до конца бонуса. Множители ×2–×100 на линии складываются (не больше ×100).',
+        'У фріспінах Wild залишається на місці до кінця бонусу. Множники ×2–×100 на лінії додаються (не більше ×100).',
+        'During free spins, Wilds stay until the bonus ends. Multipliers ×2–×100 on a line add up (max ×100).'
+      ) +
     '</div>' +
 
     '<div class="card">' +
@@ -239,6 +267,18 @@ function slotMount(el) {
   api('slots_state', { acct: S.acct }).then(function (v) {
     if (CUR !== SCREENS.slots || !v) return;
     SLOT_UI.freeSpins = Number(v.freeSpins) || 0;
+    SLOT_UI.sticky = v.sticky || [];
+    SLOT_UI.buyMult = v.buyMult || 100;
+    SLOT_UI.buySpins = v.buySpins || 10;
+
+    var wild = S.slots.findIndex(function (s) {
+      return String(s.type).toLowerCase() === 'wild';
+    });
+    SLOT_UI.sticky.forEach(function (w) {
+      var cell = $('#sr' + w.col).children[w.row];
+      if (cell && wild >= 0) cell.innerHTML = slotCellHTML(wild);
+    });
+    slotBadges(SLOT_UI.sticky);
     slotUpdateInfo(v);
   }).catch(function () {
     // Если маршрут состояния ещё не подключён,
@@ -262,74 +302,44 @@ ACTS.slotLines = function (n) {
 };
 
 
-// Покупка пакета Free Spins.
-ACTS.slotBuy = function (packId) {
-  if (SLOT_UI.busy) return;
-
-  var packs = {
-    bronze: { name: 'Bronze', price: 100 },
-    silver: { name: 'Silver', price: 250 },
-    gold: { name: 'Gold', price: 400 },
-    platinum: { name: 'Platinum', price: 700 },
-    diamond: { name: 'Diamond', price: 1000 }
-  };
-
-  var pack = packs[String(packId)];
-
-  if (!pack) {
-    toast(g1t('Неизвестный пакет', 'Невідомий пакет', 'Unknown pack'));
-    return;
-  }
-
-  var bet = getBet();
-
-  var message = g1t(
-    'Купить 10 Free Spins за ',
-    'Купити 10 Free Spins за ',
-    'Buy 10 Free Spins for '
-  ) + fmt(pack.price) + '?';
-
-  if (!confirm(message)) return;
+// Покупка бонуса Free Spins.
+ACTS.slotBuy = function () {
+  if (SLOT_UI.busy || SLOT_UI.freeSpins > 0) return;
 
   once(async function () {
+    var bet = getBet();
+    var price = bet * SLOT_UI.buyMult;
+
+    var message = g1t('Купить ', 'Купити ', 'Buy ') +
+      SLOT_UI.buySpins + ' Free Spins ' +
+      g1t('за ', 'за ', 'for ') + fmt(price) +
+      g1t('? Ставка вращения: ', '? Ставка обертання: ', '? Spin bet: ') + fmt(bet);
+
+    var ok = typeof askConfirm === 'function'
+      ? await askConfirm(message)
+      : confirm(message);
+    if (!ok) return;
+
     SLOT_UI.busy = true;
-
-    $$('#slotlines button').forEach(function (b) {
-      b.disabled = true;
-    });
-
     try {
       var result = await api('slots_buy', {
         acct: S.acct,
-        pack: packId,
         bet: bet,
         lines: SLOT_UI.lines
       });
 
+      SLOT_UI.sticky = [];
       SLOT_UI.freeSpins = Number(result.remaining) || 0;
-      slotUpdateInfo(result);
+      slotUpdateInfo();
 
       setBanner(
         '#res',
         'win',
-        g1t(
-          'Пакет успешно куплен!',
-          'Пакет успішно придбано!',
-          'Pack purchased!'
-        ),
-        '+10 Free Spins'
+        g1t('Бонус куплен!', 'Бонус придбано!', 'Bonus purchased!'),
+        '+' + result.spins + ' Free Spins'
       );
-
-      if (typeof refresh === 'function') {
-        refresh();
-      }
-
     } finally {
       SLOT_UI.busy = false;
-
-      $$('#slotlines button').forEach(function (b) {
-        b.disabled = false;
-      });
     }
   });
 };
@@ -400,7 +410,7 @@ ACTS.spin = function () {
       for (var row = 0; row < 3; row++) {
         var cell = $('#sr' + col).children[row];
 
-        if (cell) {
+        if (cell && !slotIsSticky(row, col)) {
           cell.innerHTML = slotCellHTML(j.grid[row][col]);
         }
       }
@@ -409,6 +419,8 @@ ACTS.spin = function () {
     timers.forEach(clearInterval);
 
     slotRenderGrid(j.grid, j.wins || []);
+    slotBadges(j.sticky);
+    SLOT_UI.sticky = j.freeSpins > 0 ? (j.sticky || []) : [];
     slotUpdateInfo(j);
 
     if (j.win > 0) {
@@ -736,7 +748,7 @@ SCREENS.rocket = {
     rktDraw(0, false);
 
     if (S.active.rocket) {
-      api('rocket_state').then(function (p) {
+      api('rocket_poll').then(function (p) {
         if (CUR !== SCREENS.rocket) return;
 
         if (p.state === 'flying') {
@@ -936,7 +948,9 @@ function bjRender(v) {
 
       var handBet = Number(h.bet) || 0;
 
-      if (h.result === 'win' || h.result === 'bj') {
+      if (h.result === 'bj') {
+        handProfit = Math.floor(handBet * (Number(S.cfg.bj_pay) || 1.3));
+      } else if (h.result === 'win') {
         handProfit = handBet;
       } else if (h.result === 'lose') {
         handProfit = -handBet;
@@ -1257,7 +1271,7 @@ function minesRender(v) {
 
   if (done) {
     if (info) {
-      info.textContent = v.state === 'win'
+      info.textContent = v.state === 'cashed'
         ? g1t('Вы выиграли!', 'Ви виграли!', 'You won!')
         : g1t('Раунд завершён', 'Раунд завершено', 'Round finished');
     }
