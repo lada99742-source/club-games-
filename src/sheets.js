@@ -114,7 +114,8 @@ slots: rowsOf(sl, 9).map((x) => ({
   mult5: num(x.r[6]),
   type: String(x.r[7] || 'normal').toLowerCase().trim(),
   wildMult: num(x.r[8])
-})),  
+})),
+    wheel: rowsOf(wh, 4).map((x) => ({ label: String(x.r[0]), mult: num(x.r[1]), weight: num(x.r[2]), color: String(x.r[3]) })),
     scratch: rowsOf(sc, 2).map((x) => ({ mult: num(x.r[0]), chance: num(x.r[1]) })),
     shop: rowsOf(sh, 6).map((x) => ({ id: String(x.r[0]), name: String(x.r[1]), price: num(x.r[2]), img: String(x.r[3]), stock: x.r[4] === '' ? null : num(x.r[4]), active: yes(x.r[5]), row: x.row })),
     tours: rowsOf(to, 7).map((x) => ({ id: String(x.r[0]), name: String(x.r[1]), from: dateStr(x.r[2]), to: dateStr(x.r[3]), metric: String(x.r[4]), prize: String(x.r[5]), active: yes(x.r[6]) })),
