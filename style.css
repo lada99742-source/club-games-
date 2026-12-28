@@ -1058,28 +1058,17 @@ hr {
 }
 
 /* Группа кнопок блэкджека */
-.game-action-group {
-  position: fixed !important;
-  left: 50% !important;
-  transform: translateX(-50%);
-  bottom: calc(12px + env(safe-area-inset-bottom)) !important;
-  width: min(456px, calc(100% - 24px)) !important;
-  z-index: 100 !important;
-  padding: 10px !important;
-  border: 1px solid #71303b;
-  border-radius: 16px;
-  background: #171116;
-  box-shadow: 0 -5px 25px rgba(0,0,0,.45);
+.game-action {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: auto;
+  z-index: 100;
+  box-sizing: border-box;
 }
 
-/* Место снизу, чтобы кнопки не закрывали содержимое */
-body.notabs #view,
+/* Чтобы кнопка не закрывала содержимое игры */
 #view {
-  padding-bottom: 110px !important;
-}
-
-/* Если кнопки блэкджека закреплены */
-#bjact.game-action-group {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  padding-bottom: 90px;
 }
