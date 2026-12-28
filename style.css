@@ -1150,3 +1150,31 @@ body.notabs #view {
   }
 }
 
+/* БЛЭКДЖЕК — переключение закреплённых кнопок */
+
+#bjgo.game-action {
+  position: fixed !important;
+  bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+}
+
+#bjact.game-action-group {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%);
+  width: min(456px, calc(100% - 24px)) !important;
+  z-index: 100 !important;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px;
+  box-sizing: border-box;
+  background: #171116;
+  border: 1px solid #55242d;
+  border-radius: 14px;
+}
+
+#bjact[style*="display:none"] {
+  display: none !important;
+}
