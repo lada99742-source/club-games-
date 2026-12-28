@@ -13,9 +13,13 @@ export function crashPoint(rtp, u, max) {
   return c;
 }
 export const rocketMult = (speed, sec) => Math.exp(speed * Math.max(0, sec));
-export function minesMult(k, m, rtp) {
+export function minesMult(k, m, rtp, total = 25) {
   let mult = rtp;
-  for (let i = 0; i < k; i++) mult *= (25 - i) / (25 - m - i);
+
+  for (let i = 0; i < k; i++) {
+    mult *= (total - i) / (total - m - i);
+  }
+
   return Math.floor(mult * 100) / 100;
 }
 function binom(n, k) { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; }
@@ -830,54 +834,208 @@ export async function Bj_state(R, p) {
 }
 
 // ---------- Мины ----------
+
 const minesRtp = (R) => num(R.C.settings.mines_rtp, 96) / 100;
+
+function minesTotal(d) {
+  const size = [2, 3, 4, 5].includes(Number(d.size))
+    ? Number(d.size)
+    : 5;
+
+  return size * size;
+}
+
 function minesView(R, d, done) {
-  const k = d.opened.length, rtp = minesRtp(R);
-  const v = { acct: d.acct, bet: d.bet, m: d.m, opened: d.opened, state: d.state,
-    mult: k ? minesMult(k, d.m, rtp) : 1, next: k < 25 - d.m ? minesMult(k + 1, d.m, rtp) : null };
-  if (done) v.mines = d.mines;
+  const k = d.opened.length;
+  const total = minesTotal(d);
+  const size = Math.sqrt(total);
+  const rtp = minesRtp(R);
+
+  const v = {
+    acct: d.acct,
+    bet: d.bet,
+    m: d.m,
+    size: size,
+    total: total,
+    opened: d.opened,
+    state: d.state,
+
+    mult: k
+      ? minesMult(k, d.m, rtp, total)
+      : 1,
+
+    next: k < total - d.m
+      ? minesMult(k + 1, d.m, rtp, total)
+      : null
+  };
+
+  if (done) {
+    v.mines = d.mines;
+  }
+
   return v;
 }
+
 async function minesLoad(R, p) {
-  const d = await sessGet(R.env, String(p.v.uid), 'mines');
-  if (!d || d.state !== 'play') throw new Error('Раунд не найден');
+  const d = await sessGet(
+    R.env,
+    String(p.v.uid),
+    'mines'
+  );
+
+  if (!d || d.state !== 'play') {
+    throw new Error('Раунд не найден');
+  }
+
   return d;
 }
+
 function minesFinish(R, p, d, state, win) {
   credit(R, p, d.acct, win, 'mines');
-  finishRound(R, p, d.acct, 'mines', d.bet, win);
+
+  finishRound(
+    R,
+    p,
+    d.acct,
+    'mines',
+    d.bet,
+    win
+  );
+
   sessDel(R, p, 'mines');
+
   d.state = state;
+
   const v = minesView(R, d, true);
   v.win = win;
+
   return v;
 }
+
 export async function Mines_start(R, p, b) {
-  const acct = checkAcct(b.acct), bet = checkBet(R, b.bet, acct), m = Math.floor(Number(b.mines));
-  if (!(m >= 1 && m <= 24)) throw new Error('Число мин: от 1 до 24');
+  const acct = checkAcct(b.acct);
+  const bet = checkBet(R, b.bet, acct);
+
+  const size = Number(b.size);
+  const m = Math.floor(Number(b.mines));
+
+  if (![2, 3, 4, 5].includes(size)) {
+    throw new Error('Неверный размер поля');
+  }
+
+  const total = size * size;
+
+  if (!(m >= 1 && m < total)) {
+    throw new Error('Неверное количество мин');
+  }
+
   await abandon(R, p, acct, 'mines');
+
   debit(R, p, acct, bet, 'mines');
-  const cells = []; for (let i = 0; i < 25; i++) cells.push(i);
-  for (let i = 24; i > 0; i--) { const j = randInt(i + 1), t = cells[i]; cells[i] = cells[j]; cells[j] = t; }
-  const d = { acct, bet, m, mines: cells.slice(0, m), opened: [], state: 'play' };
+
+  const cells = [];
+
+  for (let i = 0; i < total; i++) {
+    cells.push(i);
+  }
+
+  for (let i = total - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    const t = cells[i];
+
+    cells[i] = cells[j];
+    cells[j] = t;
+  }
+
+  const d = {
+    acct,
+    bet,
+    m,
+    size,
+    mines: cells.slice(0, m),
+    opened: [],
+    state: 'play'
+  };
+
   sessSet(R, p, 'mines', d);
+
   return minesView(R, d, false);
 }
+
 export async function Mines_open(R, p, b) {
-  const d = await minesLoad(R, p), i = Math.floor(Number(b.i));
-  if (!(i >= 0 && i < 25) || d.opened.includes(i)) throw new Error('Клетка уже открыта');
-  if (d.mines.includes(i)) { const v = minesFinish(R, p, d, 'boom', 0); v.hit = i; return v; }
+  const d = await minesLoad(R, p);
+  const total = minesTotal(d);
+  const i = Math.floor(Number(b.i));
+
+  if (
+    !(i >= 0 && i < total) ||
+    d.opened.includes(i)
+  ) {
+    throw new Error('Клетка уже открыта');
+  }
+
+  if (d.mines.includes(i)) {
+    const v = minesFinish(R, p, d, 'boom', 0);
+    v.hit = i;
+    return v;
+  }
+
   d.opened.push(i);
-  if (d.opened.length === 25 - d.m) return minesFinish(R, p, d, 'cashed', Math.floor(d.bet * minesMult(d.opened.length, d.m, minesRtp(R))));
+
+  if (d.opened.length === total - d.m) {
+    return minesFinish(
+      R,
+      p,
+      d,
+      'cashed',
+      Math.floor(
+        d.bet * minesMult(
+          d.opened.length,
+          d.m,
+          minesRtp(R),
+          total
+        )
+      )
+    );
+  }
+
   sessSet(R, p, 'mines', d);
+
   return minesView(R, d, false);
 }
+
 export async function Mines_cash(R, p) {
   const d = await minesLoad(R, p);
-  if (!d.opened.length) throw new Error('Откройте хотя бы одну клетку');
-  return minesFinish(R, p, d, 'cashed', Math.floor(d.bet * minesMult(d.opened.length, d.m, minesRtp(R))));
+  const total = minesTotal(d);
+
+  if (!d.opened.length) {
+    throw new Error('Откройте хотя бы одну клетку');
+  }
+
+  return minesFinish(
+    R,
+    p,
+    d,
+    'cashed',
+    Math.floor(
+      d.bet * minesMult(
+        d.opened.length,
+        d.m,
+        minesRtp(R),
+        total
+      )
+    )
+  );
 }
+
 export async function Mines_state(R, p) {
-  const d = await sessGet(R.env, String(p.v.uid), 'mines');
-  return d ? minesView(R, d, false) : { none: true };
+  const d = await sessGet(
+    R.env,
+    String(p.v.uid),
+    'mines'
+  );
+
+  return d
+    ? minesView(R, d, false)
+    : { none: true };
 }
