@@ -734,10 +734,9 @@ function scRender() {
 
   g.innerHTML = SC.cells.map(function (v, i) {
     var shown = SC.shown[i];
-    
 
     return '<button class="sc ' +
-      (shown ? 'show' : 'cover')
+      (shown ? 'show' : 'cover') +
       '" data-act="scOpen" data-arg="' + i +
       '" aria-label="' +
       (shown
