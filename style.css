@@ -1248,3 +1248,29 @@ body.notabs #view {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* ===== НОВЫЕ КНОПКИ ИГР ===== */
+.sq-max { width: 60px; font-size: 13px; }
+.game-mascot { position: relative; }
+.help-q { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid #79303c; background: #211419; color: #ff6875; font-weight: 700; z-index: 3; }
+.sheet { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.65);
+  display: flex; align-items: flex-end; justify-content: center; }
+.sheet[hidden], .slot-automenu[hidden] { display: none; }
+.sheet .box { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); box-sizing: border-box; background: #151015; }
+
+#slotturbo { height: 36px; flex: none; }
+.slot-dock { position: fixed; left: 50%; transform: translateX(-50%); z-index: 100;
+  bottom: calc(12px + env(safe-area-inset-bottom)); width: min(456px, calc(100% - 24px)); }
+.slot-bar { display: grid; grid-template-columns: 20fr 55fr 25fr; gap: 6px; }
+.slot-bar .btn { height: 56px; padding: 0 4px; font-size: 13px; line-height: 1.25; }
+.slot-bar #spin { font-size: 17px; }
+.slot-automenu { display: flex; gap: 6px; margin-bottom: 6px; padding: 8px; border-radius: 14px;
+  background: #211419; border: 1px solid #55242d; }
+
+/* Блэкджек: «Ещё» и «Хватит» крупно, «Удвоить» и Split меньше */
+#bjact .btn { height: 50px; font-size: 15px; }
+#bjact #bjdbl, #bjact #bjsplit { height: 36px; font-size: 13px; }
+#bjact { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+#view:has(#bjact) { padding-bottom: 140px !important; }
