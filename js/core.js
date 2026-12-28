@@ -388,34 +388,85 @@ function getBet() {
 }
 
 function betBox() {
-  var h =
-    '<div class="bet card" id="betbox">' +
-      '<div class="lbl">' + esc(tx('bet', 'Ставка')) + '</div>' +
-      '<div class="betrow">' +
-        '<button class="sq" data-act="betdec" aria-label="' +
-          esc(tx('decrease', 'Уменьшить')) + '">−</button>' +
-        '<input id="betin" class="betin" inputmode="numeric" aria-label="' +
-          esc(tx('bet_size', 'Размер ставки')) + '" value="' +
-          clampBet(S.bet) + '">' +
-        '<button class="sq" data-act="betinc" aria-label="' +
-          esc(tx('increase', 'Увеличить')) + '">+</button>' +
-      '</div>' +
-      '<div class="chips">';
-
-  [10, 50, 100, 500, 1000].forEach(function (v) {
-    h +=
-      '<button class="chip' +
-      (v === clampBet(S.bet) ? ' on' : '') +
-      '" data-act="betset" data-arg="' + v + '">' +
-      v +
-      '</button>';
-  });
-
-  return h +
-    '<button class="chip" data-act="betmax">' +
-    esc(tx('max', 'Макс')) +
-    '</button></div></div>';
+  return '<div class="bet card" id="betbox">' +
+    '<div class="lbl">' + esc(tx('bet', 'Ставка')) + '</div>' +
+    '<div class="betrow">' +
+      '<button class="sq" data-act="betdec">½</button>' +
+      '<input id="betin" class="betin" inputmode="numeric" aria-label="' +
+        esc(tx('bet_size', 'Размер ставки')) + '" value="' + clampBet(S.bet) + '">' +
+      '<button class="sq" data-act="betinc">×2</button>' +
+      '<button class="sq sq-max" data-act="betmax">' + esc(tx('max', 'Макс')) + '</button>' +
+    '</div></div>';
 }
+
+/* Ставка на главных кнопках: data-label="Крутить" -> «Крутить · 100» */
+function stakeLabels() {
+  var list = $$('[data-label]');
+  if (!list.length) return;
+
+  var i = $('#betin');
+  var bet = clampBet(i ? i.value : S.bet);
+
+  list.forEach(function (b) {
+    b.textContent = b.dataset.label + ' · ' + fmt(bet * (Number(b.dataset.count) || 1));
+  });
+}
+
+document.addEventListener('click', function () { setTimeout(stakeLabels, 0); });
+document.addEventListener('change', function () { setTimeout(stakeLabels, 0); });
+
+/* «?» — правила игр */
+var HELP = {
+  slots: [
+    'Выигрыш: 3 и больше одинаковых символов на активной линии слева направо. 3, 4 или 5 Scatter дают 10, 15 или 20 фриспинов. Во фриспинах Wild остаётся на месте, множители Wild на линии складываются (не больше ×100).',
+    'Виграш: 3 і більше однакових символів на активній лінії зліва направо. 3, 4 або 5 Scatter дають 10, 15 або 20 фріспінів. У фріспінах Wild залишається на місці, множники Wild на лінії додаються (не більше ×100).',
+    'Win with 3 or more matching symbols on an active line, left to right. 3, 4 or 5 Scatters give 10, 15 or 20 free spins. During free spins Wilds stay, and their multipliers on a line add up (max ×100).'
+  ],
+  rocket: [
+    'Множитель растёт, пока ракета летит. Нажмите «Забрать» до взрыва. Автовывод заберёт сам на выбранном множителе.',
+    'Множник росте, поки ракета летить. Натисніть «Забрати» до вибуху. Автовивід забере сам на обраному множнику.',
+    'The multiplier grows while the rocket flies. Cash out before it crashes, or set auto cashout.'
+  ],
+  mines: [
+    'Открывайте клетки без мин: каждая повышает множитель. Мина — раунд проигран. Забрать можно после любой открытой клетки.',
+    'Відкривайте клітинки без мін: кожна підвищує множник. Міна — раунд програно. Забрати можна після будь-якої відкритої клітинки.',
+    'Open safe cells to raise the multiplier. A mine ends the round. You can cash out after any safe cell.'
+  ],
+  blackjack: [
+    'Наберите больше дилера, но не больше 21. Дилер берёт до 17. Удвоить можно на двух картах (ещё одна карта). Split разделяет две равные карты на две руки.',
+    'Наберіть більше за дилера, але не більше 21. Дилер бере до 17. Подвоїти можна на двох картах (ще одна карта). Split ділить дві рівні карти на дві руки.',
+    'Beat the dealer without going over 21. Dealer draws to 17. Double takes one more card. Split turns two equal cards into two hands.'
+  ],
+  plinko: [
+    'Шарик падает через ряды штырьков. Выплата — множитель сектора, куда он попал. Риск и число рядов меняют множители.',
+    'Кулька падає крізь ряди штирів. Виплата — множник сектора, куди вона влучила. Ризик і кількість рядів змінюють множники.',
+    'The ball drops through pegs. You get the multiplier of the slot it lands in. Risk and rows change the multipliers.'
+  ],
+  wheel: [
+    'Крутите колесо: выплата равна ставке, умноженной на множитель выпавшего сектора.',
+    'Крутіть колесо: виплата дорівнює ставці, помноженій на множник сектора.',
+    'Spin the wheel: you get your bet times the sector multiplier.'
+  ],
+  scratch: [
+    'Купите карту и откройте клетки. Три одинаковых множителя — выигрыш с этим множителем.',
+    'Купіть картку та відкрийте клітинки. Три однакові множники — виграш із цим множником.',
+    'Buy a card and open the cells. Three equal multipliers pay that multiplier.'
+  ]
+};
+
+ACTS.help = function (game) {
+  var lang = currentLang();
+  var text = HELP[game][lang === 'uk' ? 1 : lang === 'en' ? 2 : 0];
+
+  $('#view').insertAdjacentHTML('beforeend',
+    '<div class="sheet" id="helpsheet"><div class="box card"><div style="line-height:1.5">' +
+    esc(text) + '</div><button class="btn" data-act="helpClose">OK</button></div></div>');
+};
+
+ACTS.helpClose = function () {
+  var h = $('#helpsheet');
+  if (h) h.remove();
+};
 
 ACTS.betdec = function () {
   setBet(getBet() / 2);
@@ -560,6 +611,8 @@ function gameName(game) {
 function gameMascotHTML(game) {
   var name = gameName(game);
 
+  setTimeout(stakeLabels, 0);
+
   return (
     '<div class="game-mascot" id="game-mascot">' +
       '<div class="game-mascot__image">' +
@@ -567,6 +620,7 @@ function gameMascotHTML(game) {
           esc(name) + '" ' +
           'onerror="this.style.display=\'none\'">' +
       '</div>' +
+      '<button class="help-q" data-act="help" data-arg="' + esc(game) + '" aria-label="?">?</button>' +
       '<div class="game-mascot__speech">' +
         '<b>' + esc(name) + '</b>' +
         '<span id="mascot-phrase">' +
@@ -608,12 +662,10 @@ function banner(kind, text, amount) {
   '</div>';
 }
 
-function setBanner(id, kind, text, amount) {
+// Плашки с результатом отключены: не показываем, кто сколько выиграл или проиграл.
+function setBanner(id) {
   var el = $(id);
-
-  if (el) {
-    el.innerHTML = kind ? banner(kind, text, amount) : '';
-  }
+  if (el) el.innerHTML = '';
 }
 
 // ---------- игры ----------
