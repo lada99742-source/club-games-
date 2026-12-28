@@ -1142,22 +1142,90 @@ ACTS.bjSplit = function () {
 
 /* ================= МИНЫ ================= */
 
-var GEM = '<svg viewBox="0 0 24 24" fill="#34D399"><polygon points="12,3 20,10 12,21 4,10"/></svg>';
+/* ================= МИНЫ ================= */
 
-var BOMB = '<svg viewBox="0 0 24 24" fill="none" stroke="#FF6B7A" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="6" fill="#FF6B7A" fill-opacity=".25"/><path d="M12 7V4M5 6l2 2M19 6l-2 2M3 13h2M19 13h2"/></svg>';
+var GEM = '💎';
+var BOMB = '💣';
 
 var MN = {
   v: null,
-  m: 3
+  m: 3,
+  size: 5
 };
+
+/* ---------- СОЗДАНИЕ ПОЛЯ ---------- */
+
+function minesBuildGrid(size) {
+  var grid = $('#mgrid');
+  if (!grid) return;
+
+  var html = '';
+
+  for (var i = 0; i < size * size; i++) {
+    html +=
+      '<button class="mc" data-act="mOpen" data-arg="' + i +
+      '" aria-label="' +
+      g1t('Клетка ', 'Клітинка ', 'Cell ') + (i + 1) +
+      '" disabled></button>';
+  }
+
+  grid.innerHTML = html;
+  grid.style.gridTemplateColumns =
+    'repeat(' + size + ', minmax(0, 1fr))';
+}
+
+/* ---------- КОЛИЧЕСТВО МИН ---------- */
+
+function minesBuildOptions() {
+  var wrap = $('#mmsel .seg');
+  if (!wrap) return;
+
+  var total = MN.size * MN.size;
+  var html = '';
+
+  for (var i = 1; i < total; i++) {
+    html +=
+      '<button data-act="mSel" data-arg="' + i +
+      '" class="' + (MN.m === i ? 'on' : '') + '">' +
+      i +
+      '</button>';
+  }
+
+  wrap.innerHTML = html;
+
+  if (MN.m >= total) {
+    MN.m = total - 1;
+  }
+
+  $$('#mmsel .seg button').forEach(function (b) {
+    b.classList.toggle('on', Number(b.dataset.arg) === MN.m);
+  });
+}
+
+/* ---------- ОТРИСОВКА ИГРЫ ---------- */
 
 function minesRender(v) {
   MN.v = v;
 
+  if ([2, 3, 4, 5].includes(Number(v.size))) {
+    MN.size = Number(v.size);
+  }
+
+  var grid = $('#mgrid');
+
+  if (grid) {
+    if (grid.children.length !== MN.size * MN.size) {
+      minesBuildGrid(MN.size);
+    }
+
+    grid.style.gridTemplateColumns =
+      'repeat(' + MN.size + ', minmax(0, 1fr))';
+  }
+
   var done = v.state !== 'play';
 
   $$('#mgrid .mc').forEach(function (b, i) {
-    var opened = v.opened.indexOf(i) >= 0;
+    var opened = (v.opened || []).indexOf(i) >= 0;
     var mine = v.mines && v.mines.indexOf(i) >= 0;
 
     b.className = 'mc' +
@@ -1167,83 +1235,35 @@ function minesRender(v) {
 
     b.innerHTML = opened ? GEM : (mine ? BOMB : '');
     b.disabled = done || opened;
-
-    b.setAttribute(
-      'aria-label',
-      opened
-        ? g1t('Безопасно', 'Безпечно', 'Safe')
-        : mine
-          ? g1t('Мина', 'Міна', 'Mine')
-          : g1t('Клетка ', 'Клітинка ', 'Cell ') + (i + 1)
-    );
   });
 
   $('#mbet').style.display = done ? '' : 'none';
   $('#mgo').style.display = done ? '' : 'none';
   $('#mcash').style.display = done ? 'none' : '';
   $('#mmsel').style.display = done ? '' : 'none';
+  $('#msize').style.display = done ? '' : 'none';
 
   lockBet(!done);
 
   var info = $('#minfo');
 
   if (done) {
-    S.active.mines = false;
-
-    if (v.state === 'boom') {
-      info.textContent = g1t(
-        'Мина! Раунд окончен.',
-        'Міна! Раунд завершено.',
-        'Mine! Round over.'
-      );
-
-      setBanner(
-        '#res',
-        'lose',
-        g1t('Подорвались на мине', 'Підірвалися на міні', 'Hit a mine'),
-        '−' + fmt(v.bet)
-      );
-
-      gameReact('mines', 'lose');
-
-    } else {
-      info.textContent = g1t(
-        'Выигрыш забран',
-        'Виграш забрано',
-        'Winnings collected'
-      );
-
-      setBanner(
-        '#res',
-        'win',
-        g1t('Выигрыш x', 'Виграш x', 'Win x') + v.mult.toFixed(2),
-        '+' + fmt(v.win)
-      );
-
-      gameReact('mines', 'win');
+    if (info) {
+      info.textContent = v.state === 'win'
+        ? g1t('Вы выиграли!', 'Ви виграли!', 'You won!')
+        : g1t('Раунд завершён', 'Раунд завершено', 'Round finished');
     }
-
   } else {
-    S.active.mines = true;
-    setBanner('#res');
-
-    var cur = Math.floor(v.bet * v.mult);
-
-    info.textContent =
-      g1t('Сейчас x', 'Зараз x', 'Current x') +
-      v.mult.toFixed(2) +
-      (v.next
-        ? ' · ' + g1t('следующая клетка x', 'наступна клітинка x', 'next cell x') +
-          v.next.toFixed(2)
-        : '');
-
-    $('#mcash').textContent = v.opened.length
-      ? g1t('Забрать ', 'Забрати ', 'Cash out ') + fmt(cur)
-      : g1t('Откройте клетку', 'Відкрийте клітинку', 'Open a cell');
-
-    $('#mcash').disabled = !v.opened.length;
+    if (info) {
+      info.textContent =
+        g1t('Открывайте клетки и забирайте выигрыш',
+            'Відкривайте клітинки та забирайте виграш',
+            'Open cells and collect your winnings');
+    }
   }
 }
+
+/* ---------- ЭКРАН МИН ---------- */
 
 SCREENS.mines = {
   get title() {
@@ -1251,77 +1271,105 @@ SCREENS.mines = {
   },
 
   mount: function (el) {
-    var cells = '';
-
-    for (var i = 0; i < 25; i++) {
-      cells += '<button class="mc" data-act="mOpen" data-arg="' + i +
-        '" aria-label="' +
-        g1t('Клетка ', 'Клітинка ', 'Cell ') + (i + 1) +
-        '" disabled></button>';
-    }
+    MN.v = null;
 
     el.innerHTML =
       gameMascotHTML('mines') +
 
       '<div class="card"><b id="minfo">' +
-      g1t(
-        'Выберите число мин и начните',
-        'Оберіть кількість мін і почніть',
-        'Choose the number of mines and start'
-      ) +
+        g1t(
+          'Выберите размер поля и число мин',
+          'Оберіть розмір поля та кількість мін',
+          'Choose field size and number of mines'
+        ) +
       '</b></div>' +
 
-      '<div class="mgrid" id="mgrid">' + cells + '</div>' +
+      '<div class="card" id="msize">' +
+        '<b>' +
+          g1t('Размер поля', 'Розмір поля', 'Field size') +
+        '</b>' +
+        '<div class="seg" style="margin-top:10px">' +
+          [2, 3, 4, 5].map(function (n) {
+            return '<button data-act="mSize" data-arg="' + n +
+              '" class="' + (n === MN.size ? 'on' : '') + '">' +
+              n + '×' + n +
+              '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="mgrid" id="mgrid"></div>' +
+
       '<div id="res"></div>' +
 
       '<div id="mmsel" class="card">' +
-      '<div class="muted" style="margin-bottom:6px">' +
-      g1t('Количество мин', 'Кількість мін', 'Number of mines') +
+        '<div class="muted" style="margin-bottom:6px">' +
+          g1t('Количество мин', 'Кількість мін', 'Number of mines') +
+        '</div>' +
+        '<div class="seg"></div>' +
       '</div>' +
-      '<div class="seg">' +
-      [1, 3, 5, 10, 24].map(function (n) {
-        return '<button data-act="mSel" data-arg="' + n + '" class="' +
-          (n === MN.m ? 'on' : '') + '">' + n + '</button>';
-      }).join('') +
-      '</div></div>' +
 
       '<div id="mbet">' + betBox() + '</div>' +
 
       '<button class="btn game-action" id="mgo" data-act="mStart">' +
-      g1t('Играть', 'Грати', 'Play') +
+        g1t('Играть', 'Грати', 'Play') +
       '</button>' +
 
       '<button class="btn green game-action" id="mcash" data-act="mCash" style="display:none">' +
-      g1t('Забрать', 'Забрати', 'Cash out') +
-      '</button>' +
+        g1t('Забрать', 'Забрати', 'Cash out') +
+      '</button>';
 
-      '<div class="muted">' +
-      g1t(
-        'Чем больше мин, тем быстрее растёт множитель и выше риск.',
-        'Що більше мін, то швидше зростає множник і вищий ризик.',
-        'The more mines, the faster the multiplier grows and the higher the risk.'
-      ) +
-      '</div>';
+    minesBuildGrid(MN.size);
+    minesBuildOptions();
 
     if (S.active.mines) {
       api('mines_state').then(function (v) {
         if (CUR === SCREENS.mines && !v.none) {
           minesRender(v);
         }
-      }).catch(function () {
-        /* ignore */
-      });
+      }).catch(function () {});
     }
   }
 };
 
+/* ---------- ВЫБОР РАЗМЕРА ---------- */
+
+ACTS.mSize = function (n, btn) {
+  if (MN.v && MN.v.state === 'play') return;
+
+  n = Number(n);
+
+  if (![2, 3, 4, 5].includes(n)) return;
+
+  MN.size = n;
+
+  if (MN.m >= n * n) {
+    MN.m = n * n - 1;
+  }
+
+  $$('#msize .seg button').forEach(function (b) {
+    b.classList.toggle('on', b === btn);
+  });
+
+  minesBuildGrid(MN.size);
+  minesBuildOptions();
+};
+
+/* ---------- ВЫБОР МИН ---------- */
+
 ACTS.mSel = function (n, btn) {
-  MN.m = Number(n);
+  n = Number(n);
+
+  if (n < 1 || n >= MN.size * MN.size) return;
+
+  MN.m = n;
 
   $$('#mmsel .seg button').forEach(function (b) {
     b.classList.toggle('on', b === btn);
   });
 };
+
+/* ---------- НАЧАЛО ИГРЫ ---------- */
 
 ACTS.mStart = function () {
   once(async function () {
@@ -1330,20 +1378,23 @@ ACTS.mStart = function () {
     minesRender(await api('mines_start', {
       acct: S.acct,
       bet: bet,
-      mines: MN.m
+      mines: MN.m,
+      size: MN.size
     }));
   });
 };
+
+/* ---------- ОТКРЫТИЕ КЛЕТКИ ---------- */
 
 ACTS.mOpen = function (i) {
-  if (!MN.v || MN.v.state !== 'play') return;
-
   once(async function () {
     minesRender(await api('mines_open', {
-      i: Number(i)
+      index: Number(i)
     }));
   });
 };
+
+/* ---------- ЗАБРАТЬ ВЫИГРЫШ ---------- */
 
 ACTS.mCash = function () {
   once(async function () {
