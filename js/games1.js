@@ -33,7 +33,7 @@ var SLOT_UI = {
   busy: false,
   freeSpins: 0,
   sticky: [],     // липкие Wild во фриспинах: {row, col, x}
-  buyMult: 100,
+  buyMult: 10,
   buySpins: 10
 };
 
@@ -268,7 +268,7 @@ function slotMount(el) {
     if (CUR !== SCREENS.slots || !v) return;
     SLOT_UI.freeSpins = Number(v.freeSpins) || 0;
     SLOT_UI.sticky = v.sticky || [];
-    SLOT_UI.buyMult = v.buyMult || 100;
+    SLOT_UI.buyMult = Number(v.buyMult) || 10;
     SLOT_UI.buySpins = v.buySpins || 10;
 
     var wild = S.slots.findIndex(function (s) {
