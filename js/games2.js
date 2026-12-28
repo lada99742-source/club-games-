@@ -336,7 +336,7 @@ SCREENS.plinko = {
 
       betBox() +
 
-      '<button class="btn" id="pldrop" data-act="plDrop">' +
+    '<button class="btn game-action" id="pldrop" data-act="plDrop">' +
         plDropLabel(PL.count) +
       '</button>';
 
@@ -661,7 +661,7 @@ SCREENS.wheel = {
 
       '<div id="res"></div>' + betBox() +
 
-      '<button class="btn" id="whgo" data-act="whSpin">' +
+      '<button class="btn game-action" id="whgo" data-act="whSpin">' +
       g2t('Крутить', 'Крутити', 'Spin') +
       '</button>';
   }
@@ -835,13 +835,13 @@ SCREENS.scratch = {
       '<div class="sgrid" id="sgrid"></div>' +
       '<div id="res"></div>' +
 
-      '<button class="btn ghost" id="scall" data-act="scAll" style="display:none">' +
+      '<button class="btn ghost game-action" id="scall" data-act="scAll" style="display:none">' +
       g2t('Стереть всё', 'Стерти все', 'Scratch all') +
       '</button>' +
 
       '<div id="scbet">' + betBox() + '</div>' +
 
-      '<button class="btn" id="scgo" data-act="scBuy">' +
+      '<button class="btn game-action" id="scgo" data-act="scBuy">' +
       g2t('Купить карту', 'Купити картку', 'Buy card') +
       '</button>';
 
