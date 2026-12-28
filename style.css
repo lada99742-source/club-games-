@@ -1083,3 +1083,70 @@ body.notabs #view {
     padding-bottom: 105px !important;
   }
 }
+
+/* =========================================
+   CHIPALINO — ЕДИНЫЕ ЗАКРЕПЛЁННЫЕ КНОПКИ ИГР
+========================================= */
+
+/* Компактные кнопки */
+.btn {
+  height: 40px;
+  font-size: 14px;
+}
+
+/* Основная кнопка слотов */
+#spin.game-action {
+  height: 46px;
+  font-size: 15px;
+}
+
+/* Одиночные кнопки всех игр */
+.game-action {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%);
+  width: min(456px, calc(100% - 24px)) !important;
+  max-width: 456px;
+  z-index: 100 !important;
+  box-sizing: border-box;
+  margin: 0 !important;
+}
+
+/* Блэкджек — группа кнопок */
+#bjact.game-action {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid #55242d;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #211419, #111014);
+  box-shadow: 0 5px 22px rgba(0, 0, 0, .45);
+}
+
+#bjact.game-action .btn {
+  width: 100%;
+  height: 40px;
+  font-size: 13px;
+}
+
+/* Свободное место под нижними кнопками */
+#view,
+body.notabs #view {
+  padding-bottom: 110px !important;
+}
+
+/* На маленьких экранах */
+@media (max-width: 380px) {
+  .game-action {
+    width: calc(100% - 20px) !important;
+  }
+
+  #view,
+  body.notabs #view {
+    padding-bottom: 105px !important;
+  }
+}
+
