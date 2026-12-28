@@ -74,7 +74,7 @@ const SLOT_LINES = [
 // Покупка бонуса: цена = ставка × множитель цены.
 // Менять без правки кода: лист «Настройки», ключ slots_buy_mult.
 const SLOT_BUY_SPINS = 10;
-const slotBuyMult = (R) => Math.max(1, num(R.C.settings.slots_buy_mult, 100));
+const slotBuyMult = (R) => Math.max(1, num(R.C.settings.slots_buy_mult, 10));
 const slotHasWild = (R) => (R.C.slots || []).some((s) => slotType(s) === 'wild' && num(s.chance) > 0);
 
 // Множители липкого Wild во фриспинах: [множитель, шанс в %].
