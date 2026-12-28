@@ -34,7 +34,10 @@ var SLOT_UI = {
   freeSpins: 0,
   sticky: [],     // липкие Wild во фриспинах: {row, col, x}
   buyMult: 10,
-  buySpins: 10
+  buySpins: 10,
+  turbo: localStorage.getItem('turbo') === '1',
+  auto: 0,   // осталось автовращений
+  gen: 0     // номер открытия экрана
 };
 
 function slotCellHTML(index) {
@@ -67,15 +70,37 @@ function slotBadges(sticky) {
 }
 
 function slotBuyRefresh() {
-  var b = $('#slotbuy');
-  if (!b) return;
+  var spin = $('#spin');
+  if (!spin) return;
 
   var i = $('#betin');
   var bet = clampBet(i ? i.value : S.bet);
+  var free = SLOT_UI.freeSpins > 0;
 
-  b.textContent = '🎁 ' + SLOT_UI.buySpins + ' Free Spins ' +
-    g1t('за ', 'за ', 'for ') + fmt(bet * SLOT_UI.buyMult);
-  b.disabled = SLOT_UI.freeSpins > 0;
+  spin.textContent = free
+    ? g1t('Бесплатно', 'Безкоштовно', 'Free') + ' · ' + SLOT_UI.freeSpins
+    : g1t('Крутить', 'Крутити', 'Spin') + ' · ' + fmt(bet);
+
+  var buy = $('#slotbuy');
+  buy.textContent = '🎁 ' + g1t('Бонус', 'Бонус', 'Bonus') + ' · ' + fmt(bet * SLOT_UI.buyMult);
+  buy.disabled = free || SLOT_UI.busy || SLOT_UI.auto > 0;
+
+  var betBtn = $('#slotbet');
+  betBtn.innerHTML = g1t('Ставка', 'Ставка', 'Bet') + '<br>' + fmt(bet);
+  betBtn.disabled = free || SLOT_UI.busy || SLOT_UI.auto > 0;
+
+  var auto = $('#slotauto');
+  auto.textContent = SLOT_UI.auto > 0
+    ? g1t('Стоп', 'Стоп', 'Stop') + ' (' + SLOT_UI.auto + ')'
+    : g1t('Авто', 'Авто', 'Auto');
+
+  var turbo = $('#slotturbo');
+  turbo.textContent = SLOT_UI.turbo
+    ? '⚡ ' + g1t('Турбо: вкл', 'Турбо: увімк', 'Turbo: on')
+    : '⚡ ' + g1t('Турбоспин', 'Турбоспін', 'Turbo spin');
+  turbo.classList.toggle('ghost', !SLOT_UI.turbo);
+
+  spin.disabled = SLOT_UI.busy || SLOT_UI.auto > 0;
 }
 
 // Цена бонуса меняется вместе со ставкой.
@@ -204,6 +229,9 @@ function slotMount(el) {
 
   SLOT_UI.sticky = [];
   SLOT_UI.freeSpins = 0;
+  SLOT_UI.auto = 0;
+  SLOT_UI.busy = false;
+  SLOT_UI.gen++;
 
   el.innerHTML =
     gameMascotHTML('slots') +
@@ -212,33 +240,35 @@ function slotMount(el) {
       '<div class="reels slot-reels">' + reels + '</div>' +
     '</div>' +
 
+    '<button class="btn ghost" id="slotturbo" data-act="slotTurbo"></button>' +
+
     '<div id="res"></div>' +
-
-    '<div class="card">' +
-      '<b>' +
-        g1t('Количество линий', 'Кількість ліній', 'Number of paylines') +
-      '</b>' +
-      '<div class="seg" id="slotlines" style="margin-top:10px">' +
-        lines +
-      '</div>' +
-      '<div id="slotinfo" style="margin-top:12px"></div>' +
-    '</div>' +
-
-    betBox() +
-
-    '<button class="btn game-action" id="spin" data-act="spin">' +
-      g1t('Крутить', 'Крутити', 'Spin') +
-    '</button>' +
 
     '<button class="btn ghost" id="slotbuy" data-act="slotBuy"></button>' +
 
-    '<div class="muted">' +
-      g1t(
-        'Во фриспинах Wild остаётся на месте до конца бонуса. Множители ×2–×100 на линии складываются (не больше ×100).',
-        'У фріспінах Wild залишається на місці до кінця бонусу. Множники ×2–×100 на лінії додаються (не більше ×100).',
-        'During free spins, Wilds stay until the bonus ends. Multipliers ×2–×100 on a line add up (max ×100).'
-      ) +
+    '<div class="card" id="slotinfo"></div>' +
+
+    '<div class="slot-dock">' +
+      '<div class="slot-automenu" id="automenu" hidden>' +
+        [10, 25, 50].map(function (n) {
+          return '<button class="btn ghost" data-act="slotAutoRun" data-arg="' + n + '">' + n + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="slot-bar">' +
+        '<button class="btn ghost" id="slotauto" data-act="slotAuto"></button>' +
+        '<button class="btn" id="spin" data-act="spin"></button>' +
+        '<button class="btn ghost" id="slotbet" data-act="slotBetOpen"></button>' +
+      '</div>' +
     '</div>' +
+
+    '<div class="sheet" id="betsheet" hidden><div class="box">' +
+      betBox() +
+      '<div class="card">' +
+        '<b>' + g1t('Количество линий', 'Кількість ліній', 'Number of paylines') + '</b>' +
+        '<div class="seg" id="slotlines" style="margin-top:10px">' + lines + '</div>' +
+      '</div>' +
+      '<button class="btn" data-act="slotBetClose">' + g1t('Готово', 'Готово', 'Done') + '</button>' +
+    '</div></div>' +
 
     '<div class="card">' +
       '<div class="muted" style="margin-bottom:8px">' +
@@ -304,7 +334,7 @@ ACTS.slotLines = function (n) {
 
 // Покупка бонуса Free Spins.
 ACTS.slotBuy = function () {
-  if (SLOT_UI.busy || SLOT_UI.freeSpins > 0) return;
+  if (SLOT_UI.busy || SLOT_UI.auto > 0 || SLOT_UI.freeSpins > 0) return;
 
   once(async function () {
     var bet = getBet();
@@ -345,20 +375,84 @@ ACTS.slotBuy = function () {
 };
 
 
-// Вращение 5 барабанов.
-ACTS.spin = function () {
+ACTS.slotTurbo = function () {
+  SLOT_UI.turbo = !SLOT_UI.turbo;
+  localStorage.setItem('turbo', SLOT_UI.turbo ? '1' : '0');
+  slotBuyRefresh();
+};
+
+ACTS.slotBetOpen = function () {
+  $('#automenu').hidden = true;
+  $('#betsheet').hidden = false;
+};
+
+ACTS.slotBetClose = function () {
+  getBet();
+  $('#betsheet').hidden = true;
+  slotBuyRefresh();
+};
+
+ACTS.slotAuto = function () {
+  if (SLOT_UI.auto > 0) {
+    SLOT_UI.auto = 0;
+    slotBuyRefresh();
+    return;
+  }
   if (SLOT_UI.busy) return;
+  $('#automenu').hidden = !$('#automenu').hidden;
+};
+
+ACTS.slotAutoRun = function (n) {
+  $('#automenu').hidden = true;
 
   once(async function () {
+    var gen = SLOT_UI.gen;
+    var acct = S.acct;
+    SLOT_UI.auto = Number(n);
+
+    try {
+      while (SLOT_UI.auto > 0 && CUR === SCREENS.slots && gen === SLOT_UI.gen && acct === S.acct) {
+        if (!SLOT_UI.freeSpins && S.bal[S.acct] < getBet()) {
+          toast(g1t('Недостаточно фишек', 'Недостатньо фішок', 'Not enough chips'));
+          break;
+        }
+
+        var j = await slotSpinOnce();
+        if (!j || gen !== SLOT_UI.gen) break;
+
+        SLOT_UI.auto = Math.max(0, SLOT_UI.auto - 1);
+        slotBuyRefresh();
+
+        // Выпал бонус или бонус закончился: останавливаемся.
+        if (j.awarded > 0 || (j.freeMode && j.freeSpins === 0)) break;
+
+        await sleep(SLOT_UI.turbo ? 250 : 700);
+      }
+    } finally {
+      if (gen === SLOT_UI.gen) {
+        SLOT_UI.auto = 0;
+        slotBuyRefresh();
+      }
+    }
+  });
+};
+
+// Вращение 5 барабанов.
+ACTS.spin = function () {
+  if (SLOT_UI.busy || SLOT_UI.auto > 0) return;
+  once(slotSpinOnce);
+};
+
+async function slotSpinOnce() {
     SLOT_UI.busy = true;
 
     var bet = getBet();
     var me = SCREENS.slots;
 
     lockBet(true);
+    slotBuyRefresh();
 
     var spinButton = $('#spin');
-    if (spinButton) spinButton.disabled = true;
 
     setBanner('#res');
 
@@ -387,15 +481,15 @@ ACTS.spin = function () {
       lockBet(false);
       SLOT_UI.busy = false;
 
-      if (spinButton) spinButton.disabled = false;
+      slotBuyRefresh();
 
       throw e;
     }
 
-    await sleep(Math.max(0, 900 - (Date.now() - t0)));
+    await sleep(Math.max(0, (SLOT_UI.turbo ? 150 : 900) - (Date.now() - t0)));
 
     for (var col = 0; col < 5; col++) {
-      await sleep(reduced() ? 0 : 300);
+      await sleep(reduced() ? 0 : SLOT_UI.turbo ? 40 : 300);
 
       clearInterval(timers[col]);
 
@@ -424,46 +518,24 @@ ACTS.spin = function () {
     slotUpdateInfo(j);
 
     if (j.win > 0) {
-      setBanner(
-        '#res',
-        'win',
-        g1t('Выигрыш x', 'Виграш x', 'Win x') + j.mult,
-        '+' + fmt(j.win)
-      );
-
       gameReact('slots', 'win');
-
-    } else {
-      setBanner(
-        '#res',
-        'lose',
-        g1t('Нет выигрышной комбинации', 'Немає виграшної комбінації', 'No winning combination'),
-        j.freeMode
-          ? 'Free Spin'
-          : '−' + fmt(j.bet)
-      );
-
-      if (!j.freeMode) {
-        gameReact('slots', 'lose');
-      }
+    } else if (!j.freeMode) {
+      gameReact('slots', 'lose');
     }
 
     if (j.awarded > 0) {
       toast(
-        g1t(
-          'Вы получили ',
-          'Ви отримали ',
-          'You received '
-        ) + j.awarded + ' Free Spins!'
+        g1t('Вы получили ', 'Ви отримали ', 'You received ') +
+        j.awarded + ' Free Spins!'
       );
     }
 
     lockBet(false);
     SLOT_UI.busy = false;
+    slotBuyRefresh();
 
-    if (spinButton) spinButton.disabled = false;
-  });
-};
+    return j;
+}
 
 /* ================= РАКЕТА ================= */
 
@@ -571,7 +643,11 @@ function rktButton(mode, label) {
     (mode === 'cash' ? ' green' : '');
 
   b.dataset.act = mode === 'cash' ? 'rktCash' : 'rktGo';
+  if (mode === 'go') b.dataset.label = label;
+  else delete b.dataset.label;
+
   b.textContent = label;
+  if (mode === 'go') stakeLabels();
   b.disabled = mode === 'wait';
 }
 
@@ -739,7 +815,12 @@ SCREENS.rocket = {
       '<input class="autoin" id="rautov" inputmode="decimal" value="2.00" aria-label="' +
       g1t('Множитель автовывода', 'Множник автовиводу', 'Auto cashout multiplier') +
       '"><b>x</b></span></div>' +
-      '<button class="btn game-action" id="rbtn" data-act="rktGo">' +
+      '<div class="chips">' +
+      ['1.5', '2', '5'].map(function (x) {
+        return '<button class="chip" data-act="rktPreset" data-arg="' + x + '">' + x + '×</button>';
+      }).join('') +
+      '</div>' +
+      '<button class="btn game-action" id="rbtn" data-act="rktGo" data-label="' + g1t('Старт', 'Старт', 'Start') + '">' +
       g1t('Старт', 'Старт', 'Start') +
       '</button>';
 
@@ -782,6 +863,12 @@ SCREENS.rocket = {
   unmount: function () {
     rktStop();
   }
+};
+
+ACTS.rktPreset = function (x) {
+  if (R.phase === 'fly') return;
+  $('#rautov').value = Number(x).toFixed(2);
+  $('#rauto').checked = true;
 };
 
 ACTS.rktGo = function () {
@@ -968,6 +1055,8 @@ function bjRender(v) {
         handProfitText;
     }
 
+    resultText = '';   // результат рук не подписываем
+
     return '<div style="margin-bottom:14px;' +
       (active ? 'border:1px solid #d6b45c;border-radius:10px;padding:8px;' : '') +
       '">' +
@@ -1040,6 +1129,10 @@ function bjRender(v) {
     S.active.blackjack = true;
     setBanner('#res');
 
+    $('#bjdbl').textContent = g1t('Удвоить', 'Подвоїти', 'Double') +
+      ' +' + fmt(v.currentBet || v.bet);
+    $('#bjsplit').textContent = 'Split +' + fmt(v.splitBet);
+
     $('#bjdbl').disabled =
       !v.canDouble ||
       S.bal[v.acct] < (v.currentBet || v.bet);
@@ -1090,7 +1183,7 @@ SCREENS.blackjack = {
 
       '<div id="bjbet">' + betBox() + '</div>' +
 
-      '<button class="btn game-action" id="bjgo" data-act="bjStart">' +
+      '<button class="btn game-action" id="bjgo" data-act="bjStart" data-label="' + g1t('Раздать', 'Роздати', 'Deal') + '">' +
       g1t('Раздать', 'Роздати', 'Deal') +
       '</button>' +
 
@@ -1213,6 +1306,13 @@ function minesBuildOptions() {
         '<span>1</span>' +
         '<span>' + maxMines + '</span>' +
       '</div>' +
+      '<div class="chips">' +
+        [1, 3, 5].filter(function (n) { return n <= maxMines; }).map(function (n) {
+          return '<button class="chip" data-act="mPreset" data-arg="' + n + '">' + n + '</button>';
+        }).join('') +
+        '<button class="chip" data-act="mPreset" data-arg="' + maxMines + '">' +
+          g1t('Макс', 'Макс', 'Max') + '</button>' +
+      '</div>' +
     '</div>';
 
   var slider = $('#minesRange');
@@ -1246,6 +1346,11 @@ function minesRender(v) {
 
   var done = v.state !== 'play';
 
+  S.active.mines = !done;
+  $('#mrand').style.display = done ? 'none' : '';
+  $('#mcash').textContent = g1t('Забрать', 'Забрати', 'Cash out') +
+    (!done && v.opened.length ? ' ' + fmt(Math.floor(v.bet * v.mult)) : '');
+
   $$('#mgrid .mc').forEach(function (b, i) {
     var opened = (v.opened || []).indexOf(i) >= 0;
     var mine = v.mines && v.mines.indexOf(i) >= 0;
@@ -1269,19 +1374,10 @@ function minesRender(v) {
 
   var info = $('#minfo');
 
-  if (done) {
-    if (info) {
-      info.textContent = v.state === 'cashed'
-        ? g1t('Вы выиграли!', 'Ви виграли!', 'You won!')
-        : g1t('Раунд завершён', 'Раунд завершено', 'Round finished');
-    }
-  } else {
-    if (info) {
-      info.textContent =
-        g1t('Открывайте клетки и забирайте выигрыш',
-            'Відкривайте клітинки та забирайте виграш',
-            'Open cells and collect your winnings');
-    }
+  if (info) {
+    info.textContent = done
+      ? g1t('Выберите размер поля и число мин', 'Оберіть розмір поля та кількість мін', 'Choose field size and number of mines')
+      : g1t('Открывайте клетки', 'Відкривайте клітинки', 'Open cells');
   }
 }
 
@@ -1324,6 +1420,10 @@ SCREENS.mines = {
 
       '<div id="res"></div>' +
 
+      '<button class="btn ghost" id="mrand" data-act="mRandom" style="display:none">🎲 ' +
+        g1t('Случайная клетка', 'Випадкова клітинка', 'Random cell') +
+      '</button>' +
+
       '<div id="mmsel" class="card">' +
         '<div class="muted" style="margin-bottom:6px">' +
           g1t('Количество мин', 'Кількість мін', 'Number of mines') +
@@ -1333,7 +1433,7 @@ SCREENS.mines = {
 
       '<div id="mbet">' + betBox() + '</div>' +
 
-      '<button class="btn game-action" id="mgo" data-act="mStart">' +
+      '<button class="btn game-action" id="mgo" data-act="mStart" data-label="' + g1t('Играть', 'Грати', 'Play') + '">' +
         g1t('Играть', 'Грати', 'Play') +
       '</button>' +
 
@@ -1389,6 +1489,18 @@ ACTS.mSel = function (n, btn) {
   $$('#mmsel .seg button').forEach(function (b) {
     b.classList.toggle('on', b === btn);
   });
+};
+
+ACTS.mPreset = function (n) {
+  MN.m = Number(n);
+  $('#minesRange').value = MN.m;
+  $('#minesCount').textContent = MN.m;
+};
+
+ACTS.mRandom = function () {
+  var free = $$('#mgrid .mc').filter(function (b) { return !b.disabled; });
+  if (!free.length) return;
+  ACTS.mOpen(free[rnd(free.length)].dataset.arg);
 };
 
 /* ---------- НАЧАЛО ИГРЫ ---------- */
