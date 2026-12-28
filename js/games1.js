@@ -555,7 +555,9 @@ function rktButton(mode, label) {
   var b = $('#rbtn');
   if (!b) return;
 
-  b.className = 'btn' + (mode === 'cash' ? ' green' : '');
+  b.className = 'btn game-action' +
+    (mode === 'cash' ? ' green' : '');
+
   b.dataset.act = mode === 'cash' ? 'rktCash' : 'rktGo';
   b.textContent = label;
   b.disabled = mode === 'wait';
