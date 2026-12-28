@@ -71,14 +71,18 @@ const SLOT_LINES = [
   [0, 1, 1, 1, 0]
 ];
 
-// Пакеты: каждый содержит 10 бесплатных вращений.
-const SLOT_FREE_PACKS = {
-  bronze:   { name: 'Bronze',   price: 100,  spins: 10 },
-  silver:   { name: 'Silver',   price: 250,  spins: 10 },
-  gold:     { name: 'Gold',     price: 400,  spins: 10 },
-  platinum: { name: 'Platinum', price: 700,  spins: 10 },
-  diamond:  { name: 'Diamond',  price: 1000, spins: 10 }
-};
+// Покупка бонуса: цена = ставка × множитель цены.
+// Менять без правки кода: лист «Настройки», ключ slots_buy_mult.
+const SLOT_BUY_SPINS = 10;
+const slotBuyMult = (R) => Math.max(1, num(R.C.settings.slots_buy_mult, 100));
+const slotHasWild = (R) => (R.C.slots || []).some((s) => slotType(s) === 'wild' && num(s.chance) > 0);
+
+// Множители липкого Wild во фриспинах: [множитель, шанс в %].
+const SLOT_WILD_MULTS = [[2, 40], [3, 28], [4, 15], [5, 10], [10, 5], [50, 1.5], [100, 0.5]];
+const SLOT_LINE_WILD_CAP = 100;  // максимум суммы множителей на одной линии
+const SLOT_MAX_WIN_MULT = 500;   // максимум выигрыша за одно вращение, × ставки
+
+const slotWildMult = () => SLOT_WILD_MULTS[pickWeighted(SLOT_WILD_MULTS.map((x) => x[1]))][0];
 
 function slotSessionKey(acct) {
   return 'slots_free_' + acct;
@@ -116,74 +120,50 @@ function slotSymbolMatch(a, b) {
   );
 }
 
-function slotLineResult(grid, lineIndex, slots, betLine) {
+function slotLineResult(grid, lineIndex, slots, betLine, sticky) {
   const path = SLOT_LINES[lineIndex];
+  const symbols = path.map((row, col) => slots[grid[row][col]] || null);
 
-  const symbols = path.map((row, col) => {
-    return slots[grid[row][col]] || null;
-  });
+  if (!symbols[0] || slotType(symbols[0]) === 'scatter') return null;
 
-  if (!symbols.length || !symbols[0]) return null;
-  if (slotType(symbols[0]) === 'scatter') return null;
-
-  const base = symbols.find(s =>
-    s &&
-    slotType(s) !== 'wild' &&
-    slotType(s) !== 'scatter'
+  let base = symbols.find(
+    (s) => s && slotType(s) !== 'wild' && slotType(s) !== 'scatter'
   );
-
+  // Линия только из Wild платит как самый дорогой обычный символ.
+  if (!base || symbols.every((s) => s && slotType(s) === 'wild')) {
+    base = slots
+      .filter((s) => slotType(s) === 'normal')
+      .sort((a, b) => num(b.mult5) - num(a.mult5))[0];
+  }
   if (!base) return null;
 
   let count = 0;
   let wildTotal = 0;
-
   const positions = [];
 
   for (let col = 0; col < symbols.length; col++) {
     const s = symbols[col];
-
     if (!s || slotType(s) === 'scatter') break;
-
-    if (s.code !== base.code && slotType(s) !== 'wild') {
-      break;
-    }
+    if (s.code !== base.code && slotType(s) !== 'wild') break;
 
     count++;
-
-   if (slotType(s) === 'wild') {
-  const wm = Number(s.wildMult) || 0;
-
-  // Обычный Wild не добавляет множитель.
-  // Множители ×2, ×3, ×5 и другие суммируются.
-  if (wm > 1) {
-    wildTotal += wm;
-  }
-}
-
-    positions.push({
-      r: path[col],
-      c: col
-    });
+    const row = path[col];
+    const cell = sticky.find((w) => w.row === row && w.col === col);
+    if (cell) wildTotal += cell.x;
+    positions.push({ row, col });
   }
 
   if (count < 3) return null;
 
   let baseMult = Number(base.mult) || 0;
-
-  if (count >= 5) {
-    baseMult = Number(base.mult5) || baseMult;
-  } else if (count === 4) {
-    baseMult = Number(base.mult4) || baseMult;
-  }
-
+  if (count >= 5) baseMult = Number(base.mult5) || Number(base.mult4) || baseMult;
+  else if (count === 4) baseMult = Number(base.mult4) || baseMult;
   if (baseMult <= 0) return null;
 
-  const wildMultiplier = wildTotal > 1
-    ? Math.min(100, wildTotal)
-    : 1;
-
+  const wildMultiplier = wildTotal > 1 ? Math.min(SLOT_LINE_WILD_CAP, wildTotal) : 1;
   const finalMult = baseMult * wildMultiplier;
   const amount = Math.floor(betLine * finalMult);
+  if (amount <= 0) return null;
 
   return {
     line: lineIndex + 1,
@@ -196,68 +176,41 @@ function slotLineResult(grid, lineIndex, slots, betLine) {
     positions
   };
 }
+
 // ---------- ПОКУПКА FREE SPINS ----------
 
 export async function Slots_buy(R, p, b) {
   const acct = checkAcct(b.acct);
-  const packId = String(b.pack || '').toLowerCase().trim();
-  const pack = SLOT_FREE_PACKS[packId];
-
-  if (!pack) {
-    throw new Error('Неизвестный пакет Free Spins');
-  }
-
-  // Ставка и количество линий сохраняются для будущих вращений.
   const bet = checkBet(R, b.bet, acct);
-  const lines = Math.max(
-    1,
-    Math.min(10, Math.floor(Number(b.lines) || 10))
-  );
-
+  const lines = Math.max(1, Math.min(10, Math.floor(Number(b.lines) || 10)));
   const uid = String(p.v.uid);
   const key = slotSessionKey(acct);
 
   let saved = await sessGet(R.env, uid, key);
-
-  // Перенос старой общей сессии slots_free,
-  // если она относится к выбранному счёту.
   if (!saved) {
     const legacy = await sessGet(R.env, uid, 'slots_free');
-
-    if (legacy && legacy.acct === acct && Number(legacy.remaining) > 0) {
-      saved = legacy;
-      sessDel(R, p, 'slots_free');
-    }
+    if (legacy && legacy.acct === acct) saved = legacy;
   }
 
-  // Списание стоимости пакета с выбранного счёта.
-  debit(R, p, acct, pack.price, 'slots');
+  // Пока есть вращения, новый пакет не продаём: иначе ставки смешиваются.
+  if (saved && Number(saved.remaining) > 0) {
+    throw new Error('Сначала сыграйте оставшиеся Free Spins');
+  }
 
-  // Добавляем купленные вращения к оставшимся.
-  const remaining =
-    Math.max(0, Number(saved?.remaining) || 0) + pack.spins;
+  if (!slotHasWild(R)) throw new Error('Бонус пока недоступен');
 
-  const session = {
-    acct,
-    bet: saved && Number(saved.bet) > 0 ? Number(saved.bet) : bet,
-    lines: saved
-      ? Math.max(1, Math.min(10, Math.floor(Number(saved.lines) || lines)))
-      : lines,
-    remaining
-  };
-
-  sessSet(R, p, key, session);
+  const price = bet * slotBuyMult(R);
+  debit(R, p, acct, price, 'slots');
+  sessSet(R, p, key, { acct, bet, lines, remaining: SLOT_BUY_SPINS, sticky: [] });
 
   return {
     ok: true,
-    pack: packId,
-    packName: pack.name,
-    price: pack.price,
-    spins: pack.spins,
-    remaining,
+    price,
+    spins: SLOT_BUY_SPINS,
+    remaining: SLOT_BUY_SPINS,
     acct,
-    bet: session.bet,
-    lines: session.lines
+    bet,
+    lines
   };
 }
 
@@ -266,16 +219,15 @@ export async function Slots_buy(R, p, b) {
 
 export async function Slots_state(R, p, b) {
   const acct = checkAcct(b.acct);
-  const uid = String(p.v.uid);
-  const key = slotSessionKey(acct);
-
-  const saved = await sessGet(R.env, uid, key);
+  const saved = await sessGet(R.env, String(p.v.uid), slotSessionKey(acct));
+  const freeSpins = saved ? Math.max(0, Number(saved.remaining) || 0) : 0;
 
   return {
     acct,
-    freeSpins: saved
-      ? Math.max(0, Number(saved.remaining) || 0)
-      : 0
+    freeSpins,
+    sticky: freeSpins ? saved.sticky || [] : [],
+    buyMult: slotBuyMult(R),
+    buySpins: SLOT_BUY_SPINS
   };
 }
 
@@ -346,18 +298,37 @@ export async function Slots_spin(R, p, b) {
     grid.push(current);
   }
 
+  // Липкие Wild: только во фриспинах, стоят до конца бонуса.
+  const sticky = freeMode ? (saved.sticky || []).slice() : [];
+  const wildIndex = slots.findIndex((s) => slotType(s) === 'wild');
+
+  if (freeMode && wildIndex >= 0) {
+    sticky.forEach((w) => { grid[w.row][w.col] = wildIndex; });
+
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 5; col++) {
+        if (slotType(slots[grid[row][col]]) !== 'wild') continue;
+        if (sticky.some((w) => w.row === row && w.col === col)) continue;
+        sticky.push({ row, col, x: slotWildMult() });
+      }
+    }
+  }
+
   // Подсчёт активных выигрышных линий.
 const wins = [];
 
 for (let i = 0; i < lines; i++) {
-  const result = slotLineResult(grid, i, slots, betLine);
+  const result = slotLineResult(grid, i, slots, betLine, sticky);
 
   if (result) {
     wins.push(result);
   }
 }
 
-let win = wins.reduce((sum, x) => sum + x.amount, 0);
+let win = Math.min(
+  Math.floor(bet * SLOT_MAX_WIN_MULT),
+  wins.reduce((sum, x) => sum + x.amount, 0)
+);
 
 // Подсчёт Scatter по всему игровому полю.
 let scatters = 0;
@@ -393,7 +364,8 @@ if (scatters >= 5) {
       acct,
       bet,
       lines,
-      remaining
+      remaining,
+      sticky
     });
   } else {
     sessDel(R, p, key);
@@ -425,7 +397,8 @@ if (scatters >= 5) {
     freeMode,
     freeSpins: remaining,
     awarded,
-    scatters
+    scatters,
+    sticky
   };
 }
 
