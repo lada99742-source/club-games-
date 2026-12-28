@@ -1142,8 +1142,6 @@ ACTS.bjSplit = function () {
 
 /* ================= МИНЫ ================= */
 
-/* ================= МИНЫ ================= */
-
 var GEM = '💎';
 var BOMB = '💣';
 
@@ -1386,13 +1384,25 @@ ACTS.mStart = function () {
 
 /* ---------- ОТКРЫТИЕ КЛЕТКИ ---------- */
 
+
 ACTS.mOpen = function (i) {
+  if (!MN.v || MN.v.state !== 'play') return;
+
   once(async function () {
-    minesRender(await api('mines_open', {
-      index: Number(i)
-    }));
+    try {
+      var result = await api('mines_open', {
+        i: Number(i)
+      });
+
+      minesRender(result);
+
+    } catch (e) {
+      console.error('Mines open error:', e);
+      throw e;
+    }
   });
 };
+
 
 /* ---------- ЗАБРАТЬ ВЫИГРЫШ ---------- */
 
