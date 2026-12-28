@@ -85,7 +85,7 @@ const rowsOf = (vals, n) => {
 const yes = (v) => String(v).toLowerCase() === 'да';
 
 const CONFIG_SHEETS = [
-  [SHEETS.SETTINGS, 'A2:C'], [SHEETS.CONTACTS, 'A2:E'], [SHEETS.SLOTS, 'A2:H'], [SHEETS.WHEEL, 'A2:D'], [SHEETS.SCRATCH, 'A2:B'],
+  [SHEETS.SETTINGS, 'A2:C'], [SHEETS.CONTACTS, 'A2:E'], [SHEETS.SLOTS, 'A2:I'], [SHEETS.WHEEL, 'A2:D'], [SHEETS.SCRATCH, 'A2:B'],
   [SHEETS.SHOP, 'A2:F'], [SHEETS.TOURS, 'A2:G'], [SHEETS.ACH, 'A2:E'], [SHEETS.PROMO, 'A2:K'], [SHEETS.IMAGES, 'A2:C']
 ];
 export async function loadConfigFromSheets(env) {
@@ -104,7 +104,7 @@ export async function loadConfigFromSheets(env) {
   return {
     ts: Date.now(), settings, images,
     contacts: rowsOf(ct, 5).filter((x) => yes(x.r[4])).map((x) => ({ name: String(x.r[0]), tg: String(x.r[1]).replace(/^@/, ''), desc: String(x.r[2]), img: String(x.r[3]) })),
-slots: rowsOf(sl, 8).map((x) => ({
+slots: rowsOf(sl, 9).map((x) => ({
   name: String(x.r[0]),
   img: String(x.r[1]),
   mult: num(x.r[2]),
@@ -112,8 +112,9 @@ slots: rowsOf(sl, 8).map((x) => ({
   code: String(x.r[4]),
   mult4: num(x.r[5]),
   mult5: num(x.r[6]),
-  type: String(x.r[7] || 'normal').toLowerCase().trim()
-})),    
+  type: String(x.r[7] || 'normal').toLowerCase().trim(),
+  wildMult: num(x.r[8])
+})),  
     scratch: rowsOf(sc, 2).map((x) => ({ mult: num(x.r[0]), chance: num(x.r[1]) })),
     shop: rowsOf(sh, 6).map((x) => ({ id: String(x.r[0]), name: String(x.r[1]), price: num(x.r[2]), img: String(x.r[3]), stock: x.r[4] === '' ? null : num(x.r[4]), active: yes(x.r[5]), row: x.row })),
     tours: rowsOf(to, 7).map((x) => ({ id: String(x.r[0]), name: String(x.r[1]), from: dateStr(x.r[2]), to: dateStr(x.r[3]), metric: String(x.r[4]), prize: String(x.r[5]), active: yes(x.r[6]) })),
@@ -152,8 +153,10 @@ const HDR = {
   'Встроенный значок',
   'Множитель за 4',
   'Множитель за 5',
-  'Тип (normal/wild/scatter)'
-],  [SHEETS.WHEEL]: ['Подпись сектора', 'Множитель', 'Вес (шанс)', 'Цвет (#hex)'],
+  'Тип (normal/wild/scatter)',
+  'wildMult'
+],
+  [SHEETS.WHEEL]: ['Подпись сектора', 'Множитель', 'Вес (шанс)', 'Цвет (#hex)'],
   [SHEETS.SCRATCH]: ['Множитель приза', 'Шанс, %'],
   [SHEETS.SHOP]: ['ID', 'Название приза', 'Цена (фишки)', 'Картинка (URL)', 'Остаток (пусто = без лимита)', 'Активен'],
   [SHEETS.ORDERS]: ['№', 'Время', 'ID игрока', 'Имя', 'Тип', 'Детали', 'Статус'],
