@@ -1157,24 +1157,32 @@ body.notabs #view {
   bottom: calc(12px + env(safe-area-inset-bottom)) !important;
 }
 
+/* BLACKJACK — закрепление без принудительного отображения */
+
 #bjact.game-action-group {
-  position: fixed !important;
-  left: 50% !important;
-  right: auto !important;
-  bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+  position: fixed;
+  left: 50%;
+  right: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: min(456px, calc(100% - 24px)) !important;
-  z-index: 100 !important;
-  display: grid;
+  width: min(456px, calc(100% - 24px));
+  z-index: 100;
+  box-sizing: border-box;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 9px;
-  box-sizing: border-box;
-  background: #171116;
+  background: linear-gradient(145deg, #211419, #111014);
   border: 1px solid #55242d;
   border-radius: 14px;
 }
 
+/* Скрытый блок не должен появляться */
 #bjact[style*="display:none"] {
   display: none !important;
+}
+
+#bjact .btn {
+  width: 100%;
+  height: 40px;
+  font-size: 13px;
 }
