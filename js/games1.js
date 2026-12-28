@@ -888,6 +888,7 @@ function cardHTML(r, i) {
 
 var BJ = { v: null };
 
+
 function bjRender(v) {
   BJ.v = v;
 
@@ -921,6 +922,7 @@ function bjRender(v) {
     }
 
     var resultText = '';
+    var handProfit = 0;
 
     if (done) {
       var labels = {
@@ -931,6 +933,25 @@ function bjRender(v) {
       };
 
       resultText = labels[h.result] || '';
+
+      var handBet = Number(h.bet) || 0;
+
+      if (h.result === 'win' || h.result === 'bj') {
+        handProfit = handBet;
+      } else if (h.result === 'lose') {
+        handProfit = -handBet;
+      }
+
+      var handProfitText = handProfit > 0
+        ? '+' + fmt(handProfit)
+        : handProfit < 0
+          ? '−' + fmt(Math.abs(handProfit))
+          : '0';
+
+      resultText +=
+        ' · ' +
+        g1t('Итог: ', 'Підсумок: ', 'Result: ') +
+        handProfitText;
     }
 
     return '<div style="margin-bottom:14px;' +
@@ -945,7 +966,11 @@ function bjRender(v) {
         return cardHTML(r, k);
       }).join('') +
       '</div>' +
-      (resultText ? '<div class="score">' + resultText + '</div>' : '') +
+      (resultText
+        ? '<div class="score" style="margin-top:8px;font-weight:800">' +
+            resultText +
+          '</div>'
+        : '') +
       '</div>';
   }).join('');
 
@@ -960,61 +985,40 @@ function bjRender(v) {
   if (done) {
     S.active.blackjack = false;
 
-    var map = {
-      win: [
-        'win',
-        g1t('Победа', 'Перемога', 'Win'),
-        '+' + fmt(v.win)
-      ],
-      bj: [
-        'win',
-        g1t('Блэкджек!', 'Блекджек!', 'Blackjack!'),
-        '+' + fmt(v.win)
-      ],
-      push: [
-        'push',
-        g1t(
-          'Ничья, ставка возвращена',
-          'Нічия, ставку повернено',
-          'Push, bet returned'
-        ),
-        fmt(v.win)
-      ],
-      lose: [
-        'lose',
-        g1t('Проигрыш', 'Програш', 'Loss'),
-        '−' + fmt(v.bet)
-      ]
-    };
+    // Общий финансовый результат раунда.
+    var net = Number(v.win || 0) - Number(v.bet || 0);
 
-    var m = map[v.result] || map.lose;
+    var resultType = net > 0
+      ? 'win'
+      : net < 0
+        ? 'lose'
+        : 'push';
+
+    var resultTitle = net > 0
+      ? g1t('Победа', 'Перемога', 'Win')
+      : net < 0
+        ? g1t('Проигрыш', 'Програш', 'Loss')
+        : g1t('Ничья', 'Нічия', 'Push');
+
+    var resultAmount = net > 0
+      ? '+' + fmt(net)
+      : net < 0
+        ? '−' + fmt(Math.abs(net))
+        : '0';
 
     if (hands.length > 1) {
-      var details = hands.map(function (h, i) {
-        var labels = {
-          win: g1t('победа', 'перемога', 'win'),
-          push: g1t('ничья', 'нічия', 'push'),
-          lose: g1t('проигрыш', 'програш', 'loss'),
-          bj: g1t('блэкджек', 'блекджек', 'blackjack')
-        };
-
-        return g1t('Рука ', 'Рука ', 'Hand ') +
-          (i + 1) + ': ' + (labels[h.result] || h.result);
-      }).join(' · ');
-
-      m[1] = details;
+      resultTitle = g1t(
+        'Итог двух рук',
+        'Підсумок двох рук',
+        'Total for both hands'
+      );
     }
 
-    setBanner('#res', m[0], m[1], m[2]);
+    setBanner('#res', resultType, resultTitle, resultAmount);
 
-    if (hands.some(function (h) {
-      return h.result === 'win' || h.result === 'bj';
-    })) {
+    if (net > 0) {
       gameReact('blackjack', 'win');
-
-    } else if (hands.some(function (h) {
-      return h.result === 'lose';
-    })) {
+    } else if (net < 0) {
       gameReact('blackjack', 'lose');
     }
 
