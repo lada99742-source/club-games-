@@ -1186,3 +1186,33 @@ body.notabs #view {
   height: 40px;
   font-size: 13px;
 }
+/* =================================
+   MINES — АДАПТИВНЫЙ РАЗМЕР ПОЛЯ
+================================= */
+
+#mgrid.mgrid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#mgrid .mc {
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  padding: 0;
+}
+
+/* Компактное поле на маленьких экранах */
+@media (max-width: 380px) {
+  #mgrid.mgrid {
+    gap: 5px;
+  }
+
+  #mgrid .mc {
+    border-radius: 9px;
+  }
+}
+
