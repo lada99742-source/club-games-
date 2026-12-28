@@ -1215,4 +1215,36 @@ body.notabs #view {
     border-radius: 9px;
   }
 }
+.mines-slider-box {
+  width: 100%;
+  padding: 8px 2px;
+}
 
+.mines-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mines-slider-head b {
+  color: var(--gold);
+  font-size: 22px;
+}
+
+#minesRange {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.mines-slider-limits {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
