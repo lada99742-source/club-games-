@@ -1,4 +1,3 @@
-
 /* games2.js — Plinko, Колесо, Скретч-карты — RU / UK / EN */
 
 /* ================= ПЕРЕВОДЫ ================= */
@@ -336,7 +335,12 @@ SCREENS.plinko = {
 
       betBox() +
 
-    '<button class="btn game-action" id="pldrop" data-act="plDrop">' +
+      '<button class="btn ghost" id="plauto" data-act="plAuto">' +
+        g2t('Авто 10', 'Авто 10', 'Auto 10') +
+      '</button>' +
+
+    '<button class="btn game-action" id="pldrop" data-act="plDrop" data-count="' + PL.count +
+      '" data-label="' + plDropLabel(PL.count) + '">' +
         plDropLabel(PL.count) +
       '</button>';
 
@@ -384,7 +388,8 @@ ACTS.plCount = function (n, btn) {
   var drop = $('#pldrop');
 
   if (drop) {
-    drop.textContent = plDropLabel(PL.count);
+    drop.dataset.label = plDropLabel(PL.count);
+    drop.dataset.count = PL.count;
   }
 
   SCREENS.plinko.refresh();
@@ -486,95 +491,13 @@ ACTS.plDrop = function () {
       PL.hit = results[results.length - 1].bucket;
       plDraw(null);
 
-      var totalBet = bet * results.length;
-      var net = totalWin - totalBet;
-
-      // Результаты каждого шарика
-      var details = results.map(function (r, index) {
-        var profit = r.win - bet;
-
-        var cls = profit > 0 ? 'pos' :
-          profit < 0 ? 'neg' : 'muted';
-
-        return '<div style="display:flex;justify-content:space-between;' +
-          'gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
-
-          '<span>' +
-          g2t('Шарик ', 'Кулька ', 'Ball ') +
-          (index + 1) +
-          ' · x' + r.mult +
-          '</span>' +
-
-          '<b class="' + cls + '">' +
-          (profit > 0 ? '+' : '') + fmt(profit) +
-          '</b>' +
-
-          '</div>';
-      }).join('');
-
-      var summary =
-        '<div class="card" style="margin-top:10px">' +
-
-          '<div class="muted" style="margin-bottom:8px">' +
-            g2t(
-              'Результаты шариков: ',
-              'Результати кульок: ',
-              'Ball results: '
-            ) +
-            results.length + ' ' +
-            g2t('из', 'з', 'of') + ' ' + count +
-          '</div>' +
-
-          details +
-
-          '<div style="display:flex;justify-content:space-between;' +
-            'margin-top:12px;gap:8px">' +
-            '<span class="muted">' +
-            g2t('Общая ставка', 'Загальна ставка', 'Total bet') +
-            '</span>' +
-            '<b>' + fmt(totalBet) + '</b>' +
-          '</div>' +
-
-          '<div style="display:flex;justify-content:space-between;' +
-            'margin-top:7px;gap:8px">' +
-            '<span class="muted">' +
-            g2t('Общий выигрыш', 'Загальний виграш', 'Total winnings') +
-            '</span>' +
-            '<b>' + fmt(totalWin) + '</b>' +
-          '</div>' +
-
-        '</div>';
+      var net = totalWin - bet * results.length;
 
       if (net > 0) {
-        setBanner(
-          '#res',
-          'win',
-          g2t('Итог серии: выигрыш', 'Підсумок серії: виграш', 'Series result: win'),
-          '+' + fmt(net)
-        );
-
         gameReact('plinko', 'win');
-
-      } else if (net === 0) {
-        setBanner(
-          '#res',
-          'push',
-          g2t('Итог серии: возврат', 'Підсумок серії: повернення', 'Series result: refund'),
-          fmt(totalWin)
-        );
-
-      } else {
-        setBanner(
-          '#res',
-          'lose',
-          g2t('Итог серии: проигрыш', 'Підсумок серії: програш', 'Series result: loss'),
-          '−' + fmt(Math.abs(net))
-        );
-
+      } else if (net < 0) {
         gameReact('plinko', 'lose');
       }
-
-      $('#res').innerHTML += summary;
 
       if (errorMessage) {
         toast(
@@ -599,6 +522,58 @@ ACTS.plDrop = function () {
   });
 };
 
+
+// «Авто 10»: десять шариков по одному, с кнопкой «Стоп».
+var PL_AUTO = 0;
+
+ACTS.plAuto = function () {
+  if (PL_AUTO > 0) {
+    PL_AUTO = 0;
+    return;
+  }
+
+  once(async function () {
+    var bet = getBet();
+    var button = $('#plauto');
+    var drop = $('#pldrop');
+    var settings = $('#plset');
+
+    PL_AUTO = 10;
+    lockBet(true);
+    drop.disabled = true;
+    settings.classList.add('locked');
+
+    try {
+      // button.isConnected: экран не закрыт и не открыт заново
+      while (PL_AUTO > 0 && button.isConnected) {
+        button.textContent = g2t('Стоп', 'Стоп', 'Stop') + ' (' + PL_AUTO + ')';
+
+        var j = await api('plinko_drop', {
+          acct: S.acct, bet: bet, rows: PL.rows, risk: PL.risk
+        });
+        if (!button.isConnected) break;
+
+        PL.mults = j.mults;
+        PL.hit = -1;
+        await plAnim(j.path);
+        if (!button.isConnected) break;
+
+        PL.hit = j.bucket;
+        plDraw(null);
+        gameReact('plinko', j.win > bet ? 'win' : 'lose');
+        PL_AUTO = Math.max(0, PL_AUTO - 1);
+      }
+    } finally {
+      PL_AUTO = 0;
+      if (button.isConnected) {
+        button.textContent = g2t('Авто 10', 'Авто 10', 'Auto 10');
+        lockBet(false);
+        drop.disabled = false;
+        settings.classList.remove('locked');
+      }
+    }
+  });
+};
 
 /* ================= КОЛЕСО ================= */
 
@@ -661,7 +636,7 @@ SCREENS.wheel = {
 
       '<div id="res"></div>' + betBox() +
 
-      '<button class="btn game-action" id="whgo" data-act="whSpin">' +
+      '<button class="btn game-action" id="whgo" data-act="whSpin" data-label="' + g2t('Крутить', 'Крутити', 'Spin') + '">' +
       g2t('Крутить', 'Крутити', 'Spin') +
       '</button>';
   }
@@ -836,12 +811,12 @@ SCREENS.scratch = {
       '<div id="res"></div>' +
 
       '<button class="btn ghost game-action" id="scall" data-act="scAll" style="display:none">' +
-      g2t('Стереть всё', 'Стерти все', 'Scratch all') +
+      g2t('Открыть всё', 'Відкрити все', 'Open all') +
       '</button>' +
 
       '<div id="scbet">' + betBox() + '</div>' +
 
-      '<button class="btn game-action" id="scgo" data-act="scBuy">' +
+      '<button class="btn game-action" id="scgo" data-act="scBuy" data-label="' + g2t('Купить карту', 'Купити картку', 'Buy card') + '">' +
       g2t('Купить карту', 'Купити картку', 'Buy card') +
       '</button>';
 
