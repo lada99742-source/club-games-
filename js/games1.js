@@ -1179,9 +1179,13 @@ function minesBuildOptions() {
   if (!wrap) return;
 
   var total = MN.size * MN.size;
+  var maxMines = total - 1;
+
+  MN.m = Math.max(1, Math.min(Number(MN.m) || 1, maxMines));
+
   var html = '';
 
-  for (var i = 1; i < total; i++) {
+  for (var i = 1; i <= maxMines; i++) {
     html +=
       '<button data-act="mSel" data-arg="' + i +
       '" class="' + (MN.m === i ? 'on' : '') + '">' +
@@ -1190,16 +1194,7 @@ function minesBuildOptions() {
   }
 
   wrap.innerHTML = html;
-
-  if (MN.m >= total) {
-    MN.m = total - 1;
-  }
-
-  $$('#mmsel .seg button').forEach(function (b) {
-    b.classList.toggle('on', Number(b.dataset.arg) === MN.m);
-  });
 }
-
 /* ---------- ОТРИСОВКА ИГРЫ ---------- */
 
 function minesRender(v) {
