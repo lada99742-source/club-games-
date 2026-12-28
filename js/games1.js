@@ -1051,8 +1051,8 @@ SCREENS.blackjack = {
 
       '<div id="res"></div>' +
 
-      '<div class="actions game-action-group" id="bjact" style="display:none">' +
-        '<button class="btn" data-act="bjHit">' +
+'<div class="actions game-action game-action-group" id="bjact" style="display:none">' +
+      '<button class="btn" data-act="bjHit">' +
         g1t('Ещё', 'Ще', 'Hit') +
         '</button>' +
 
