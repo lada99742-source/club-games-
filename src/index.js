@@ -20,7 +20,7 @@ import { checkGameMaintenance } from './maintenance.js';
 
 const ROUTES = {
   init: S.api_init, demoRefill: S.api_demoRefill, history: S.api_history, top: S.api_top, tours: S.api_tours,
-  shopList: S.api_shopList, shopBuy: S.api_shopBuy, achList: S.api_achList, topupRequest: S.api_topupRequest,
+  shop_list: S.api_shopList, shop_buy: S.api_shopBuy, ach_list: S.api_achList, topup_request: S.api_topupRequest,
   slots_spin: G.Slots_spin,
 slots_buy: G.Slots_buy,
 slots_state: G.Slots_state,
@@ -42,7 +42,7 @@ poker_buy: P.Poker_buy,
 poker_use: P.Poker_use,
   mines_start: G.Mines_start, mines_open: G.Mines_open, mines_cash: G.Mines_cash, mines_state: G.Mines_state,
   admin_find: A.Admin_find, admin_give: A.Admin_give, admin_take: A.Admin_take,
-  admin_orders: A.Admin_orders, admin_orderDone: A.Admin_orderDone, admin_stats: A.Admin_stats
+  admin_orders: A.Admin_orders, admin_order_done: A.Admin_orderDone, admin_stats: A.Admin_stats
 };
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 const json = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } });

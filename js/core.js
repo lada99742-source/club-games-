@@ -101,12 +101,6 @@ function toast(msg) {
 // ---------- авторизация и запросы ----------
 
 function initData() {
-  var q = new URLSearchParams(location.search);
-
-  if (q.get('dev')) {
-    return 'dev:' + q.get('dev');
-  }
-
   return T ? T.initData : '';
 }
 
@@ -616,7 +610,7 @@ function gameMascotHTML(game) {
   return (
     '<div class="game-mascot" id="game-mascot">' +
       '<div class="game-mascot__image">' +
-        '<img src="images/characters/' + esc(game) + '.png" alt="' +
+        '<img src="images/characters/' + esc(game) + '.webp" alt="' +
           esc(name) + '" ' +
           'onerror="this.style.display=\'none\'">' +
       '</div>' +

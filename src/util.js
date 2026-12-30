@@ -1,6 +1,6 @@
 // Общие константы и утилиты.
 // Картинки меняются в файле src/images.js или в листе «Картинки» таблицы.
-export const BUILD = 'cf-2026-12-21-a';
+export const BUILD = 'cf-2026-12-29-a';
 export const TZ = 'Europe/Kiev';
 
 export const SHEETS = {

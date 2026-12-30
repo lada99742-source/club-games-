@@ -71,6 +71,17 @@ export class Tx {
   sessSet(uid, game, data) {
     this.add('INSERT INTO sessions(key,data,ts) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data, ts=excluded.ts', uid + ':' + game, JSON.stringify(data), Date.now());
   }
+  // Запись «только если не изменилось с момента чтения»: иначе вся транзакция откатывается.
+  // old === undefined — строки быть не должно; data === null — удалить.
+  cas(table, keyCol, valCol, key, old, data) {
+    const now = Date.now();
+    if (old === undefined || old === null) this.add(`INSERT OR IGNORE INTO ${table}(${keyCol},${valCol},ts) VALUES(?,?,?)`, key, data, now);
+    else if (data === null) this.add(`DELETE FROM ${table} WHERE ${keyCol}=? AND ${valCol}=?`, key, old);
+    else this.add(`UPDATE ${table} SET ${valCol}=?, ts=? WHERE ${keyCol}=? AND ${valCol}=?`, data, now, key, old);
+    this.add('INSERT INTO _guard(ok) SELECT CASE WHEN changes()=1 THEN 1 END');
+  }
+  sessCas(uid, game, old, data) { this.cas('sessions', 'key', 'data', uid + ':' + game, old, data); }
+  kvCas(key, old, data) { this.cas('kv', 'k', 'v', key, old, data); }
   sessDel(uid, game) { this.add('DELETE FROM sessions WHERE key=?', uid + ':' + game); }
   order(uid, name, type, detail) {
     this.add("INSERT INTO orders(ts,uid,name,type,detail,status,upd) VALUES(?,?,?,?,?,'новая',?)", Date.now(), uid, name, type, detail, Date.now());

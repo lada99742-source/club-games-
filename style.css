@@ -38,13 +38,13 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:6px 0 0}
   font-size: 0;
 }
 
-.game:nth-child(1) .ic { background-image: url('images/slots.png'); }
-.game:nth-child(2) .ic { background-image: url('images/rocket.png'); }
-.game:nth-child(3) .ic { background-image: url('images/blackjack.png'); }
-.game:nth-child(4) .ic { background-image: url('images/mines.png'); }
-.game:nth-child(5) .ic { background-image: url('images/plinko.png'); }
-.game:nth-child(6) .ic { background-image: url('images/wheel.png'); }
-.game:nth-child(7) .ic { background-image: url('images/scratch.png'); }
+.game:nth-child(1) .ic { background-image: url('images/slots.webp'); }
+.game:nth-child(2) .ic { background-image: url('images/rocket.webp'); }
+.game:nth-child(3) .ic { background-image: url('images/blackjack.webp'); }
+.game:nth-child(4) .ic { background-image: url('images/mines.webp'); }
+.game:nth-child(5) .ic { background-image: url('images/plinko.webp'); }
+.game:nth-child(6) .ic { background-image: url('images/wheel.webp'); }
+.game:nth-child(7) .ic { background-image: url('images/scratch.webp'); }
 .game b{font-size:16px}
 .btn{height:50px;border:0;border-radius:14px;background:var(--gold);color:var(--ink);font-weight:700;font-size:16px;width:100%}
 .btn.green{background:var(--green);color:#052E1C}
@@ -340,31 +340,31 @@ body {
 /* ПУТИ К КАРТИНКАМ */
 
 .game-row .game-icon-slots {
-  background-image: url('images/slots.png') !important;
+  background-image: url('images/slots.webp') !important;
 }
 
 .game-row .game-icon-rocket {
-  background-image: url('images/rocket.png') !important;
+  background-image: url('images/rocket.webp') !important;
 }
 
 .game-row .game-icon-blackjack {
-  background-image: url('images/blackjack.png') !important;
+  background-image: url('images/blackjack.webp') !important;
 }
 
 .game-row .game-icon-mines {
-  background-image: url('images/mines.png') !important;
+  background-image: url('images/mines.webp') !important;
 }
 
 .game-row .game-icon-plinko {
-  background-image: url('images/plinko.png') !important;
+  background-image: url('images/plinko.webp') !important;
 }
 
 .game-row .game-icon-wheel {
-  background-image: url('images/wheel.png') !important;
+  background-image: url('images/wheel.webp') !important;
 }
 
 .game-row .game-icon-scratch {
-  background-image: url('images/scratch.png') !important;
+  background-image: url('images/scratch.webp') !important;
 }
 
 /* ===== CHIPALINO — НИЖНЕЕ МЕНЮ ===== */

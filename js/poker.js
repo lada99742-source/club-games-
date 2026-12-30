@@ -455,7 +455,7 @@ const month = new Date().getMonth();
 // В браузере остаются только настройки интерфейса (язык, звук, крупные карты и т. д.).
 const DEF = {
   xp:0, lvl:1, back:'red', table:'green', frame:0, title:0, avatar:'blackjack',
-  owned:['red','green'],
+  owned:[],
   stats:{played:0,wins:0,caught:0,trash:0,steals:0,best:0,biggest:0,bosses:0,folds:0},
   ach:[], beaten:[], dossier:{},
   g:null, sess:null, hands:[], stakes:[], bossList:[],
@@ -909,7 +909,7 @@ async function loadState() {
 
 const allBacks = () => BACKS.concat(LVL_BACKS);
 const allTables = () => TABLES.concat(LVL_TABLES);
-const owns = x => x.lvl ? S.lvl >= x.lvl : S.owned.includes(x.id);
+const owns = x => x.lvl ? S.lvl >= x.lvl : x.price === 0 || S.owned.includes(x.id);
 
 function cardHTML(c, cls) {
   if (!c) return `<div class="card back"></div>`;
@@ -931,7 +931,7 @@ function cardHTML(c, cls) {
 
 const ava = id => `
   <div class="ava">
-    <img src="${CONFIG.imgPath}${id}.png"
+    <img src="${CONFIG.imgPath}${id}.webp"
          alt=""
          onerror="this.parentNode.textContent='${BOTS[id].e}'">
   </div>`;

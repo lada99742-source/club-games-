@@ -71,11 +71,31 @@ export async function runPromos(env, C, force) {
   for (const pr of promos) if (counts[pr.id]) { try { await sheetWrite(env, "'Акции'!K" + pr.row, [[pr.sent + counts[pr.id]]]); } catch (e) { /* не критично */ } }
   return total;
 }
+// Брошенный покерный стол: стек возвращаем на демо-баланс и только потом удаляем стол.
+// Всё одной транзакцией; условие data=? не даёт вернуть фишки дважды.
+function closePokerTable(D, r) {
+  const d = JSON.parse(r.data), uid = r.key.split(':')[0];
+  const chips = Math.max(0, Math.floor(Number(d.g.players[0].chips) || 0));
+  const same = 'EXISTS(SELECT 1 FROM sessions WHERE key=? AND data=?)';
+  const now = Date.now(), st = [];
+  if (chips > 0) {
+    st.push(D.prepare('UPDATE players SET demo=demo+?, ver=ver+1, upd=? WHERE uid=? AND ' + same).bind(chips, now, uid, r.key, r.data));
+    st.push(D.prepare("INSERT INTO journal(ts,uid,name,acct,type,amount,bal,note) SELECT ?,uid,name,'demo','выигрыш',?,demo,'Покер: стол закрыт, стек возвращён' FROM players WHERE uid=? AND " + same).bind(now, chips, uid, r.key, r.data));
+  }
+  st.push(D.prepare('DELETE FROM sessions WHERE key=? AND data=?').bind(r.key, r.data));
+  return D.batch(st);
+}
 // Брошенные раунды старше 2 дней: считаем проигрышем в статистике и удаляем.
+// Покер — исключение: фишки за столом возвращаются игроку.
 export async function cleanSessions(env) {
   const D = env.DB, old = (await D.prepare('SELECT key,data FROM sessions WHERE ts<?').bind(Date.now() - 2 * 86400000).all()).results;
   const st = [];
   for (const r of old) {
+    if (r.key.endsWith(':poker')) {
+      // Если стол не разобрать, оставляем его: удаление сожгло бы фишки.
+      try { await closePokerTable(D, r); } catch (e) { console.log('poker cleanup', r.key, e && e.message); }
+      continue;
+    }
     try {
       const d = JSON.parse(r.data), game = r.key.split(':')[1];
       if (d.acct) st.push(D.prepare('INSERT INTO stats(game,acct,rounds,bets,wins,upd) VALUES(?,?,1,?,0,?) ON CONFLICT(game,acct) DO UPDATE SET rounds=rounds+1,bets=bets+excluded.bets,upd=excluded.upd').bind(game, d.acct, d.bet || 0, Date.now()));
