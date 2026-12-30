@@ -24,21 +24,46 @@ export async function resolvePlayer(env, q) {
   const r = rows.find((x) => String(x.username).toLowerCase() === un);
   return r ? mk(r) : null;
 }
+
 export async function ensurePlayer(R, user) {
   const env = R.env, uid = String(user.id);
   const name = [user.first_name, user.last_name].filter(String).join(' ') || uid;
   const un = user.username ? '@' + user.username : '';
+
   let p = await loadPlayer(env, uid);
+
   if (!p) {
     const now = Date.now();
-    await env.DB.prepare('INSERT OR IGNORE INTO players(uid,username,name,main,demo,created,upd) VALUES(?,?,?,0,?,?,?)')
-      .bind(uid, un, name, num(R.C.settings.demo_start, 10000), now, now).run();
+
+    await env.DB.prepare(
+      'INSERT OR IGNORE INTO players(uid,username,name,main,demo,created,upd) VALUES(?,?,?,0,?,?,?)'
+    ).bind(
+      uid, un, name,
+      num(R.C.settings.demo_start, 10000),
+      now, now
+    ).run();
+
     p = await loadPlayer(env, uid);
     if (!p) throw new Error('Не удалось создать игрока');
   }
-  if (p.v.name !== name) { p.v.name = name; p.dirty = true; }
-  if (un && p.v.username !== un) { p.v.username = un; p.dirty = true; }
-  if (p.v.blocked) { p.v.blocked = 0; p.dirty = true; }
+
+  if (p.v.name !== name) {
+    p.v.name = name;
+    p.dirty = true;
+  }
+
+  if (un && p.v.username !== un) {
+    p.v.username = un;
+    p.dirty = true;
+  }
+
+  // Не сбрасываем banned и blocked_until.
+  // blocked оставляем только для статуса Telegram.
+  if (p.v.blocked) {
+    p.v.blocked = 0;
+    p.dirty = true;
+  }
+
   R.tx.track(p);
   return p;
 }
@@ -86,16 +111,70 @@ export class Tx {
   order(uid, name, type, detail) {
     this.add("INSERT INTO orders(ts,uid,name,type,detail,status,upd) VALUES(?,?,?,?,?,'новая',?)", Date.now(), uid, name, type, detail, Date.now());
   }
+ 
   async commit() {
     const D = this.env.DB, now = Date.now(), b = [], done = [];
+
     for (const p of this.players) {
       if (!p.dirty) continue;
+
       const v = p.v;
-      b.push(D.prepare('UPDATE players SET username=?,name=?,main=?,demo=?,last_play=?,last_topup=?,games=?,wagered=?,week_key=?,week_won=?,ach=?,blocked=?,unsub=?,refill=?,ver=ver+1,upd=? WHERE uid=? AND ver=?')
-        .bind(v.username, v.name, v.main, v.demo, v.last_play, v.last_topup, v.games, v.wagered, v.week_key, v.week_won, v.ach, v.blocked ? 1 : 0, v.unsub ? 1 : 0, v.refill, now, v.uid, p.ver));
-      b.push(D.prepare('INSERT INTO _guard(ok) SELECT CASE WHEN changes()=1 THEN 1 END'));
+
+      b.push(
+        D.prepare(
+          'UPDATE players SET username=?,name=?,main=?,demo=?,last_play=?,last_topup=?,games=?,wagered=?,week_key=?,week_won=?,ach=?,blocked=?,unsub=?,refill=?,banned=?,blocked_until=?,ver=ver+1,upd=? WHERE uid=? AND ver=?'
+        ).bind(
+          v.username,
+          v.name,
+          v.main,
+          v.demo,
+          v.last_play,
+          v.last_topup,
+          v.games,
+          v.wagered,
+          v.week_key,
+          v.week_won,
+          v.ach,
+          v.blocked ? 1 : 0,
+          v.unsub ? 1 : 0,
+          v.refill,
+          v.banned ? 1 : 0,
+          num(v.blocked_until, 0),
+          now,
+          v.uid,
+          p.ver
+        )
+      );
+
+      b.push(
+        D.prepare('INSERT INTO _guard(ok) SELECT CASE WHEN changes()=1 THEN 1 END')
+      );
+
       done.push(p);
     }
+
+    b.push(...this.stmts);
+    this.stmts = [];
+
+    if (!b.length) return;
+
+    b.push(D.prepare('DELETE FROM _guard'));
+
+    try {
+      await D.batch(b);
+    } catch (e) {
+      if (/_guard|NOT NULL/i.test(String(e.message))) {
+        throw new Error('Сервер был занят. Повторите действие.');
+      }
+      throw e;
+    }
+
+    for (const p of done) {
+      p.ver += 1;
+      p.dirty = false;
+    }
+  }
+
     b.push(...this.stmts);
     this.stmts = [];
     if (!b.length) return;
