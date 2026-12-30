@@ -73,8 +73,8 @@ export function finishRound(R, p, acct, game, bet, win) {
     tourScore(R, p, bet, win);
 
     // Крупный выигрыш только на основном счёте.
-    if (win >= BIG_WIN_LIMIT) {
-      const now = Date.now();
+if (win >= BIG_WIN_LIMIT && !(game === 'slots' && bet === 0)) {
+  const now = Date.now();
       const until = Math.max(
         num(p.v.blocked_until, 0),
         now + BIG_WIN_BLOCK_MS
