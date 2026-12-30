@@ -1,6 +1,7 @@
 
 // Работа с базой D1: игроки, транзакции (Tx), сессии раундов.
 // Картинки меняются в src/images.js или в листе «Картинки».
+
 import { num } from './util.js';
 
 export async function kvGet(env, k) {
@@ -39,9 +40,7 @@ export async function resolvePlayer(env, q) {
   let p = await loadPlayer(env, q);
   if (p) return p;
 
-  const un = (
-    q.charAt(0) === '@' ? q : '@' + q
-  ).toLowerCase();
+  const un = (q.charAt(0) === '@' ? q : '@' + q).toLowerCase();
 
   const rows = (
     await env.DB.prepare(
@@ -98,8 +97,8 @@ export async function ensurePlayer(R, user) {
     p.dirty = true;
   }
 
-  // blocked — только статус блокировки бота в Telegram.
-  // banned и blocked_until здесь не сбрасываем.
+  // Не сбрасываем permanent ban и временную блокировку.
+  // blocked оставляем только для статуса Telegram.
   if (p.v.blocked) {
     p.v.blocked = 0;
     p.dirty = true;
@@ -124,9 +123,8 @@ export async function sessGet(env, uid, game) {
   }
 }
 
-// =====================================
-// ТРАНЗАКЦИИ
-// =====================================
+// Все изменения запроса копятся здесь и записываются одной транзакцией.
+// Баланс защищён версией игрока.
 
 export class Tx {
   constructor(env) {
@@ -196,6 +194,9 @@ export class Tx {
   }
 
   // Запись только если данные не изменились с момента чтения.
+  // old === undefined или null — строки быть не должно.
+  // data === null — удалить строку.
+
   cas(table, keyCol, valCol, key, old, data) {
     const now = Date.now();
 
@@ -261,14 +262,9 @@ export class Tx {
     );
   }
 
-  // =====================================
-  // СОХРАНЕНИЕ ИЗМЕНЕНИЙ
-  // =====================================
-
   async commit() {
     const D = this.env.DB;
     const now = Date.now();
-
     const b = [];
     const done = [];
 
