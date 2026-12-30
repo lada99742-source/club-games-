@@ -33,8 +33,7 @@ export async function handleUpdate(env, C, u, ctx) {
     if (p.v.unsub) { p.v.unsub = 0; p.dirty = true; }
     await R.tx.commit();
     let msg = esc(String(s.welcome_text));
-    if (admin) msg += '\n\n<b>Команды админа</b>\n/give ID сумма — начислить\n/take ID сумма — списать\n/balance ID — баланс игрока\n/find текст — найти игрока\n/top — рейтинг недели\n/stats — статистика\n/promo — запустить рассылки сейчас\n/promotest ID — тест акции\n/refresh — применить правки из таблицы сразу';
-    msg += '\n\n/stop — отписаться от акций';
+if (admin) msg += '\n\n<b>Команды админа</b>\n/give ID сумма — начислить\n/take ID сумма — списать\n/ban ID — заблокировать игрока\n/unban ID — разблокировать игрока\n/balance ID — баланс игрока\n/find текст — найти игрока\n/top — рейтинг недели\n/stats — статистика\n/promo — запустить рассылки сейчас\n/promotest ID — тест акции\n/refresh — применить правки из таблицы сразу';    msg += '\n\n/stop — отписаться от акций';
     await say(msg, openAppKeyboard(env, 'Играть', ''));
     return;
   }
@@ -52,6 +51,51 @@ export async function handleUpdate(env, C, u, ctx) {
     return;
   }
   if (!admin) return;
+
+  
+  // ---------- ПОСТОЯННАЯ БЛОКИРОВКА ИГРОКОВ ----------
+
+  if (cmd === '/ban' || cmd === '/unban') {
+    const targetId = parts[1];
+
+    if (!targetId) {
+      await say(
+        'Формат:\n' +
+        '/ban ID_или_@ник\n' +
+        '/unban ID_или_@ник'
+      );
+      return;
+    }
+
+    const target = await resolvePlayer(env, targetId);
+
+    if (!target) {
+      await say('Игрок не найден. Он должен хотя бы раз открыть бота.');
+      return;
+    }
+
+    const banned = cmd === '/ban';
+
+    target.v.banned = banned ? 1 : 0;
+
+    // При разблокировке снимаем и временную блокировку.
+    if (!banned) target.v.blocked_until = 0;
+
+    target.dirty = true;
+    R.tx.track(target);
+
+    await R.tx.commit();
+
+    await say(
+      (banned ? '🚫 Игрок заблокирован.' : '✅ Блокировка снята.') +
+      '\n\nИгрок: <b>' + esc(target.v.name) + '</b>' +
+      '\nID: <code>' + esc(target.v.uid) + '</code>' +
+      '\nСтатус: <b>' + (banned ? 'Заблокирован' : 'Разблокирован') + '</b>'
+    );
+
+    return;
+  }
+
   // ---------- ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ ----------
 
   if (cmd === '/close' || cmd === '/open') {
