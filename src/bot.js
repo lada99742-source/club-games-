@@ -26,7 +26,7 @@ export async function handleUpdate(env, C, u, ctx) {
   const uid = String(m.from.id), parts = m.text.trim().split(/\s+/);
   const cmd = parts[0].split('@')[0].toLowerCase(), admin = isAdmin(env, uid), s = C.settings;
   const R = { env, C, tx: new Tx(env), after: [] };
-  const say = (t, kb) => tgSend(env, uid, t, kb || null);
+const say = (t, kb) => tgSend(env, uid, t, kb || null);
 
 
   // ---------- СПИСОК КОМАНД ----------
@@ -88,7 +88,17 @@ export async function handleUpdate(env, C, u, ctx) {
   
   if (cmd === '/start' || cmd === '/help') {
     const p = await ensurePlayer(R, m.from);
-    if (p.v.unsub) { p.v.unsub = 0; p.dirty = true; }
+
+if (Number(p.v.banned) === 1 && !admin) {
+  await R.tx.commit();
+  await say('🚫 Ваш аккаунт заблокирован администрацией.');
+  return;
+}
+
+if (p.v.unsub) {
+  p.v.unsub = 0;
+  p.dirty = true;
+}
     await R.tx.commit();
     let msg = esc(String(s.welcome_text));
 if (admin) msg += '\n\n<b>Команды админа</b>\n/give ID сумма — начислить\n/take ID сумма — списать\n/ban ID — заблокировать игрока\n/unban ID — разблокировать игрока\n/balance ID — баланс игрока\n/find текст — найти игрока\n/top — рейтинг недели\n/stats — статистика\n/promo — запустить рассылки сейчас\n/promotest ID — тест акции\n/refresh — применить правки из таблицы сразу';    msg += '\n\n/stop — отписаться от акций';
