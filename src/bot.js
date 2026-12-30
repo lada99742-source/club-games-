@@ -28,6 +28,64 @@ export async function handleUpdate(env, C, u, ctx) {
   const R = { env, C, tx: new Tx(env), after: [] };
   const say = (t, kb) => tgSend(env, uid, t, kb || null);
 
+
+  // ---------- СПИСОК КОМАНД ----------
+  if (cmd === '/commands' || cmd === '/команды') {
+    if (!admin) {
+      await say('Эта команда доступна только администраторам.');
+      return;
+    }
+
+    const gameCommands = Object.entries(MAINTENANCE_GAMES)
+      .map(([id, name]) =>
+        '/close ' + id + ' — закрыть ' + name + '\n' +
+        '/open ' + id + ' — открыть ' + name
+      )
+      .join('\n\n');
+
+    const msg =
+      '🛠 <b>КОМАНДЫ АДМИНИСТРАТОРА</b>\n\n' +
+
+      '<b>👤 Игроки и балансы</b>\n' +
+      '/give ID сумма — начислить фишки\n' +
+      '/take ID сумма — списать фишки\n' +
+      '/balance ID — посмотреть баланс\n' +
+      '/find текст — найти игрока\n' +
+      '/ban ID — заблокировать игрока\n' +
+      '/unban ID — снять блокировку\n\n' +
+
+      '<b>📊 Статистика</b>\n' +
+      '/top — рейтинг недели\n' +
+      '/stats — статистика игр и игроков\n\n' +
+
+      '<b>🔧 Техническое обслуживание</b>\n' +
+      '/close slots — закрыть игру\n' +
+      '/open slots — открыть игру\n' +
+      '/close all — закрыть все игры\n' +
+      '/open all — открыть все игры\n' +
+      '/status — состояние всех игр\n\n' +
+
+      gameCommands + '\n\n' +
+
+      '<b>📢 Рассылки</b>\n' +
+      '/promo — запустить рассылки\n' +
+      '/promotest ID — тест акции игроку\n\n' +
+
+      '<b>⚙️ Управление</b>\n' +
+      '/refresh — обновить настройки из таблицы\n' +
+      '/commands — показать все команды\n\n' +
+
+      '<b>👤 Пользовательские</b>\n' +
+      '/start — открыть игру\n' +
+      '/help — помощь\n' +
+      '/balance — свой баланс\n' +
+      '/stop — отписаться от акций';
+
+    await say(msg);
+    return;
+  }
+
+  
   if (cmd === '/start' || cmd === '/help') {
     const p = await ensurePlayer(R, m.from);
     if (p.v.unsub) { p.v.unsub = 0; p.dirty = true; }
