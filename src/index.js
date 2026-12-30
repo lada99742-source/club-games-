@@ -8,7 +8,7 @@ import { verifyInitData } from './auth.js';
 import { Tx, ensurePlayer } from './db.js';
 import { getConfig, refreshConfig, ensureSheets, sheetTitles } from './sheets.js';
 import { syncAll, importFromSheets } from './sync.js';
-import { tg } from './tg.js';
+import { tg, notifyAdmins } from './tg.js';
 import { handleUpdate } from './bot.js';
 import { runPromos, cleanSessions } from './promo.js';
 import * as G from './games.js';
@@ -17,6 +17,85 @@ import * as A from './admin.js';
 import * as P from './poker.js';
 import { kvGet } from './db.js';
 import { checkGameMaintenance } from './maintenance.js';
+
+async function handleApi(env, ctx, b) {
+  const user = await verifyInitData(env, b.initData);
+  const C = await getConfig(env);
+  const act = String(b.a || '');
+
+  const fn = ROUTES[act];
+  if (!fn) throw new Error('Неизвестное действие');
+
+  const R = { env, C, tx: new Tx(env), after: [] };
+  const p = await ensurePlayer(R, user);
+
+  // Постоянный бан: полный запрет доступа к Mini App.
+  if (Number(p.v.banned) === 1) {
+    throw new Error('Ваш аккаунт заблокирован администрацией.');
+  }
+
+  // Быстрый опрос ракеты разрешён даже при временной блокировке.
+  if (act === 'rocket_poll') {
+    await R.tx.commit();
+    return G.Rocket_pollFast(env, C, String(user.id));
+  }
+
+  if (act.startsWith('admin_') && !isAdmin(env, p.v.uid)) {
+    throw new Error('Нет доступа');
+  }
+
+  // Действия, которые начинают новые раунды.
+  const NEW_ROUND_ACTIONS = [
+    'slots_spin',
+    'slots_buy',
+    'wheel_spin',
+    'scratch_buy',
+    'plinko_drop',
+    'rocket_start',
+    'bj_start',
+    'mines_start'
+  ];
+
+  // Временная блокировка за крупный выигрыш.
+  const blockedUntil = Number(p.v.blocked_until || 0);
+
+  if (
+    blockedUntil > Date.now() &&
+    NEW_ROUND_ACTIONS.includes(act)
+  ) {
+    const minutes = Math.ceil((blockedUntil - Date.now()) / 60000);
+
+    throw new Error(
+      'Временная блокировка после крупного выигрыша. ' +
+      'Попробуйте снова через ' + minutes + ' мин.'
+    );
+  }
+
+  // Проверка технического обслуживания.
+  await checkGameMaintenance(env, act, b, p.v.uid);
+
+  // Выполнение действия.
+  const res = (await fn(R, p, b)) || {};
+
+  await R.tx.commit();
+
+  res.ok = true;
+  res.bal = {
+    main: p.v.main,
+    demo: p.v.demo
+  };
+
+  if (p.newAch.length) {
+    res.ach_new = p.newAch;
+  }
+
+  if (R.after.length) {
+    ctx.waitUntil(Promise.allSettled(R.after.map((f) => f())));
+  }
+
+  return res;
+}
+
 
 const ROUTES = {
   init: S.api_init, demoRefill: S.api_demoRefill, history: S.api_history, top: S.api_top, tours: S.api_tours,
@@ -48,18 +127,85 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const json = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } });
 const text = (t, status) => new Response(t, { status: status || 200, headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
 
+
 async function handleApi(env, ctx, b) {
   const user = await verifyInitData(env, b.initData);
-  const C = await getConfig(env), act = String(b.a || '');
-  if (act === 'rocket_poll') return G.Rocket_pollFast(env, C, String(user.id)); // быстрый путь без записи
+  const C = await getConfig(env);
+  const act = String(b.a || '');
+
   const fn = ROUTES[act];
   if (!fn) throw new Error('Неизвестное действие');
+
   const R = { env, C, tx: new Tx(env), after: [] };
   const p = await ensurePlayer(R, user);
 
-if (act.startsWith('admin_') && !isAdmin(env, p.v.uid)) {
-  throw new Error('Нет доступа');
+  // Постоянный бан: полный запрет доступа к Mini App.
+  if (Number(p.v.banned) === 1) {
+    throw new Error('Ваш аккаунт заблокирован администрацией.');
+  }
+
+  // Быстрый опрос ракеты разрешён даже при временной блокировке.
+  if (act === 'rocket_poll') {
+    await R.tx.commit();
+    return G.Rocket_pollFast(env, C, String(user.id));
+  }
+
+  if (act.startsWith('admin_') && !isAdmin(env, p.v.uid)) {
+    throw new Error('Нет доступа');
+  }
+
+  // Действия, которые начинают новые раунды.
+  const NEW_ROUND_ACTIONS = [
+    'slots_spin',
+    'slots_buy',
+    'wheel_spin',
+    'scratch_buy',
+    'plinko_drop',
+    'rocket_start',
+    'bj_start',
+    'mines_start'
+  ];
+
+  // Временная блокировка за крупный выигрыш.
+  const blockedUntil = Number(p.v.blocked_until || 0);
+
+  if (
+    blockedUntil > Date.now() &&
+    NEW_ROUND_ACTIONS.includes(act)
+  ) {
+    const minutes = Math.ceil((blockedUntil - Date.now()) / 60000);
+
+    throw new Error(
+      'Временная блокировка после крупного выигрыша. ' +
+      'Попробуйте снова через ' + minutes + ' мин.'
+    );
+  }
+
+  // Проверка технического обслуживания.
+  await checkGameMaintenance(env, act, b, p.v.uid);
+
+  // Выполнение действия.
+  const res = (await fn(R, p, b)) || {};
+
+  await R.tx.commit();
+
+  res.ok = true;
+  res.bal = {
+    main: p.v.main,
+    demo: p.v.demo
+  };
+
+  if (p.newAch.length) {
+    res.ach_new = p.newAch;
+  }
+
+  if (R.after.length) {
+    ctx.waitUntil(Promise.allSettled(R.after.map((f) => f())));
+  }
+
+  return res;
 }
+
 
 await checkGameMaintenance(env, act, b, p.v.uid);
   const res = (await fn(R, p, b)) || {};
@@ -109,31 +255,80 @@ async function admin(env, url) {
   return text('Неизвестный адрес', 404);
 }
 
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-    if (req.method === 'GET') return url.pathname === '/' ? text('OK ' + BUILD) : admin(env, url);
-    if (req.method !== 'POST') return text('Method not allowed', 405);
 
-    if (url.pathname === '/tg') { // webhook Telegram
-      if (!env.WEBHOOK_SECRET || req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return text('forbidden', 403);
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS });
+    }
+
+    if (req.method === 'GET') {
+      return url.pathname === '/' ? text('OK ' + BUILD) : admin(env, url);
+    }
+
+    if (req.method !== 'POST') {
+      return text('Method not allowed', 405);
+    }
+
+    if (url.pathname === '/tg') {
+      if (
+        !env.WEBHOOK_SECRET ||
+        req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET
+      ) {
+        return text('forbidden', 403);
+      }
+
       try {
         const u = await req.json();
+
         if (u.update_id !== undefined) {
-          const ins = await env.DB.prepare('INSERT OR IGNORE INTO seen_updates(id,ts) VALUES(?,?)').bind(u.update_id, Date.now()).run();
-if (ins.meta.changes === 1) await handleUpdate(env, await getConfig(env), u, ctx);
+          const ins = await env.DB.prepare(
+            'INSERT OR IGNORE INTO seen_updates(id,ts) VALUES(?,?)'
+          ).bind(u.update_id, Date.now()).run();
+
+          if (ins.meta.changes === 1) {
+            await handleUpdate(env, await getConfig(env), u, ctx);
+          }
         }
-      } catch (e) { console.log('tg error', e && e.message); }
+      } catch (e) {
+        console.log('tg error', e && e.message);
+
+        ctx.waitUntil(
+          Promise.resolve(notifyServerError(env, 'Telegram webhook', e))
+            .catch(() => {})
+        );
+      }
+
       return text('ok');
     }
+
     try {
-      let b; try { b = JSON.parse(await req.text()); } catch (e) { throw new Error('Неверный запрос'); }
+      let b;
+
+      try {
+        b = JSON.parse(await req.text());
+      } catch (e) {
+        throw new Error('Неверный запрос');
+      }
+
       return json(await handleApi(env, ctx, b));
+
     } catch (e) {
-      return json({ ok: false, err: String(e && e.message ? e.message : e) });
+      ctx.waitUntil(
+        Promise.resolve(notifyServerError(env, 'Mini App API', e))
+          .catch(() => {})
+      );
+
+      return json({
+        ok: false,
+        err: String(e && e.message ? e.message : e)
+      });
     }
   },
+};
+
 
   async scheduled(event, env, ctx) {
     const work = async () => {
@@ -141,6 +336,12 @@ if (ins.meta.changes === 1) await handleUpdate(env, await getConfig(env), u, ctx
       else if (event.cron === '0 * * * *') { await runPromos(env, await getConfig(env), false); }
       else if (event.cron === '0 2 * * *') { await cleanSessions(env); }
     };
-    ctx.waitUntil(work().catch((e) => console.log('cron error', event.cron, e && e.message)));
-  }
+ctx.waitUntil(
+  work().catch((e) => {
+    console.log('cron error', event.cron, e && e.message);
+
+    return notifyServerError(env, 'CRON ' + event.cron, e)
+      .catch(() => {});
+  })
+);  }
 };
