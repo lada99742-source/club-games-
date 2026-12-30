@@ -368,8 +368,9 @@ ACTS.slotBuy = function () {
         g1t('Бонус куплен!', 'Бонус придбано!', 'Bonus purchased!'),
         '+' + result.spins + ' Free Spins'
       );
-    } finally {
+       } finally {
       SLOT_UI.busy = false;
+      slotBuyRefresh();
     }
   });
 };
