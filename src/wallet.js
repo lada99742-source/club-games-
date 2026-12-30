@@ -1,7 +1,9 @@
 // Кошелёк: ставки, выплаты, статистика, достижения, турнирные очки, админ-начисления.
 import { GAME_NAMES, num, fmt, esc, todayStr, weekKey, dateStr } from './util.js';
 import { sessGet } from './db.js';
-import { tgSend, openAppKeyboard } from './tg.js';
+import { tgSend, openAppKeyboard, notifyAdmins } from './tg.js';
+const BIG_WIN_LIMIT = 50000;
+const BIG_WIN_BLOCK_MS = 15 * 60 * 1000;
 
 export const bal = (p, acct) => num(p.v[acct], 0);
 export function checkAcct(a) { if (a !== 'main' && a !== 'demo') throw new Error('Неверный счёт'); return a; }
@@ -52,19 +54,55 @@ function checkAch(R, p, acct, bet, win) {
   if (got.length) { p.v.ach = have.join(','); p.dirty = true; }
   return got;
 }
+
 // Завершение раунда: статистика, счётчики, рейтинг, турниры, достижения.
 export function finishRound(R, p, acct, game, bet, win) {
   p.dirty = true;
   p.v.last_play = Date.now();
   p.v.games = num(p.v.games) + 1;
   R.tx.stat(game, acct, bet, win);
+
   if (acct === 'main') {
     p.v.wagered = num(p.v.wagered) + bet;
     const wk = weekKey();
-    if (String(p.v.week_key) !== wk) { p.v.week_key = wk; p.v.week_won = 0; }
+    if (String(p.v.week_key) !== wk) {
+      p.v.week_key = wk;
+      p.v.week_won = 0;
+    }
     p.v.week_won = num(p.v.week_won) + win;
     tourScore(R, p, bet, win);
+
+    // Крупный выигрыш только на основном счёте.
+    if (win >= BIG_WIN_LIMIT) {
+      const now = Date.now();
+      const until = Math.max(
+        num(p.v.blocked_until, 0),
+        now + BIG_WIN_BLOCK_MS
+      );
+
+      p.v.blocked_until = until;
+      p.dirty = true;
+
+      const uid = String(p.v.uid);
+      const playerName = esc(p.v.name || p.v.username || uid);
+      const gameName = esc(GAME_NAMES[game] || game);
+
+      R.after.push(() => notifyAdmins(
+        R.env,
+        '⚠️ <b>Крупный выигрыш!</b>\n\n' +
+        'Игрок: <b>' + playerName + '</b>\n' +
+        'ID: <code>' + esc(uid) + '</code>\n' +
+        'Игра: <b>' + gameName + '</b>\n' +
+        'Выигрыш: <b>' + fmt(win) + '</b>\n' +
+        'Ставка: <b>' + fmt(bet) + '</b>\n' +
+        'Счёт: <b>Основной</b>\n' +
+        'Временная блокировка до: <b>' +
+        new Date(until).toLocaleString('ru-RU', { timeZone: 'Europe/Kyiv' }) +
+        '</b>'
+      ));
+    }
   }
+
   p.newAch.push(...checkAch(R, p, acct, bet, win));
 }
 
